@@ -1,1 +1,90 @@
-# AI-logfile-analyzer-4-GEO
+# GEO Log Analyzer
+
+Analyze server logs for AI bot traffic and cross-reference with Bing AI Performance data.
+
+Built for SEO/GEO practitioners who want to understand how AI systems interact with their content — and where the gaps are between being cited and actually receiving traffic.
+
+## What it does
+
+**1. Log Analysis** (`analyze-logs.mjs`)
+Parses Apache/Nginx access logs and categorizes every request by bot type. Separates AI bots (ChatGPT-User, GPTBot, ClaudeBot, PerplexityBot, etc.) from search engines, SEO tools, and browsers. Outputs two CSVs: aggregated stats by date/hour/bot/status, and URL-level hit counts per bot.
+
+**2. Visual Dashboard** (`log-visualizer.html`)
+Client-side HTML dashboard. Drop in the CSVs, get interactive charts: bot distribution, AI bot timeline, hourly patterns, response codes, and a filterable URL table with export.
+
+**3. Bing AI Merge** (built into the dashboard)
+Upload Bing Webmaster Tools AI Performance exports (AIPageStatsReport.csv + AISearchQueriesReport.csv) alongside your log data. The dashboard merges both sources at URL level and shows:
+- Which pages Copilot cites vs. which pages ChatGPT actually fetches
+- Engine divergence: where each AI system focuses
+- Visibility gaps: pages with high citations but zero real traffic
+- Grounding queries: what Copilot searches for when it retrieves your content
+
+## Why this exists
+
+Bing AI Performance shows citations but no clicks. Server logs show fetches but not citations. Neither source alone tells the full story.
+
+When I combined both for a client, the divergence was striking: Copilot concentrated 69% of all citations on a single blog article. ChatGPT ignored that article and instead fetched the homepage, shop pages, and company info — the commercially relevant content. Without the merge, the Bing data alone would have suggested the blog article was the most important page for AI visibility. The logs told a different story.
+
+## Requirements
+
+- Node.js 18+
+- Server access logs in Apache Combined Log Format (plain text or .gz)
+
+No dependencies. No npm install. Both files run standalone.
+
+## Usage
+
+### Step 1: Analyze logs
+
+```bash
+node analyze-logs.mjs /path/to/your/logfiles/
+```
+
+The script processes .gz and .log files, handles large volumes via streaming (no memory issues), and outputs:
+- `log-stats.csv` — aggregated: date, hour, bot type, status code, count
+- `log-urls.csv` — per URL: url, bot type, count
+
+### Step 2: Open the dashboard
+
+Open `log-visualizer.html` in any browser. Drag both CSV files onto the dropzone.
+
+### Step 3: Bing AI Merge (optional)
+
+1. Go to [Bing Webmaster Tools → AI Performance](https://www.bing.com/webmasters/aiperformance)
+2. Export the two CSV reports (Pages + Queries)
+3. In the dashboard, click the "Bing AI Merge" tab
+4. Upload both Bing CSVs
+
+The merge view shows URL-level comparison with signal badges: "Beide Engines" (both), "Nur Bing/Copilot" (Bing only), "Nur ChatGPT" (ChatGPT only), or "Visibility Gap" (high citations, zero traffic).
+
+## Bot detection
+
+The analyzer identifies 30+ bot types across these categories:
+
+| Category | Bots |
+|---|---|
+| AI Bots | ChatGPT-User, GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Gemini, CohereBot, MetaBot |
+| Search Engines | Googlebot, Bingbot, Applebot, Amazonbot, Baiduspider, YandexBot, DuckDuckBot |
+| SEO Tools | AhrefsBot, SemrushBot, MajesticBot, MozBot, SistrixBot, Screaming Frog, and more |
+| Browsers | Chrome, Firefox, Safari, Edge, Opera |
+
+ChatGPT-User is the most relevant for GEO analysis: it represents real-time fetches when a human asks ChatGPT a question and the model retrieves a page to answer it.
+
+## Noise filtering
+
+The Bing Merge tab automatically filters out widget URLs, AJAX endpoints, static assets, and other noise from the log data before merging. This prevents internal requests from inflating the ChatGPT hit counts.
+
+## Limitations
+
+- Server logs only show live fetches. ChatGPT and Copilot also serve answers from cached/training data without fetching. The real AI usage of your content is higher than what logs show.
+- Bing AI Performance data is sampled and may be refined retroactively by Microsoft.
+- Grounding queries are Copilot's internal retrieval phrases, not the original user prompts.
+- The merge shows correlation, not causation. Use it for directional insights, not exact metrics.
+
+## License
+
+MIT
+
+## Author
+
+[Sigrid Holzner](https://sigrid-holzner.com) — GEO and SEO strategy.
