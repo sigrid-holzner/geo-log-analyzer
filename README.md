@@ -9,8 +9,8 @@ Built for SEO/GEO practitioners who want to understand how AI systems interact w
 **1. Log Analysis** (`analyze-logs.mjs`)
 Parses Apache/Nginx access logs and categorizes every request by bot type. Separates AI bots (ChatGPT-User, GPTBot, ClaudeBot, PerplexityBot, etc.) from search engines, SEO tools, and browsers. Outputs two CSVs: aggregated stats by date/hour/bot/status, and URL-level hit counts per bot.
 
-**2. Visual Dashboard** (`log-visualizer.html`)
-Client-side HTML dashboard. Drop in the CSVs, get interactive charts: bot distribution, AI bot timeline, hourly patterns, response codes, and a filterable URL table with export.
+**2. Visual Dashboard** (`log-visualizer-de.html` / `log-visualizer-en.html`)
+Client-side HTML dashboard, available in German and English. Drop in the CSVs, get interactive charts: bot distribution, AI bot timeline, hourly patterns, response codes, and a filterable URL table with per-URL status breakdown and export.
 
 **3. Bing AI Merge** (built into the dashboard)
 Upload Bing Webmaster Tools AI Performance exports (AIPageStatsReport.csv + AISearchQueriesReport.csv) alongside your log data. The dashboard merges both sources at URL level and shows:
@@ -42,11 +42,13 @@ node analyze-logs.mjs /path/to/your/logfiles/
 
 The script processes .gz and .log files, handles large volumes via streaming (no memory issues), and outputs:
 - `log-stats.csv` — aggregated: date, hour, bot type, status code, count
-- `log-urls.csv` — per URL: url, bot type, count
+- `log-urls.csv` — per URL: url, bot type, status code, count
 
 ### Step 2: Open the dashboard
 
-Open `log-visualizer.html` in any browser. Drag both CSV files onto the dropzone.
+Open `log-visualizer-de.html` (German) or `log-visualizer-en.html` (English) in any browser. Drag both CSV files onto the dropzone.
+
+The URL tab carries its own filter bar (bot group, company, status code) synced with the sidebar, and shows a per-URL HTTP status breakdown — useful for spotting URLs that a bot hits repeatedly but only receives errors or connection drops on.
 
 ### Step 3: Bing AI Merge (optional)
 

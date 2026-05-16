@@ -16,46 +16,33 @@ const BATCH_SIZE = 10;
 const categorizeUA = (ua) => {
   if (!ua || ua === '-') return 'Unknown';
   const u = ua.toLowerCase();
-  // — AI Bots (order matters: specific before generic) —
   if (u.includes('oai-searchbot')) return 'OAI-SearchBot | OpenAI';
   if (u.includes('chatgpt-user')) return 'ChatGPT-User | OpenAI';
   if (u.includes('gptbot') || u.includes('chatgpt')) return 'GPTBot | OpenAI';
   if (u.includes('anthropic') || u.includes('claude')) return 'ClaudeBot | Anthropic';
   if (u.includes('perplexity')) return 'PerplexityBot';
   if (u.includes('cohere')) return 'CohereBot';
-  if (u.includes('gemini-deep-research')) return 'Gemini-Deep-Research | Google';
-  if (u.includes('google-extended')) return 'Google-Extended | Google';
-  // — Meta (ads vs. agent are different bots) —
   if (u.includes('meta-externalagent')) return 'MetaBot';
-  if (u.includes('meta-externalads')) return 'Meta Ads Bot';
-  // — Search Engines —
   if (u.includes('googlebot')) return 'Googlebot';
   if (u.includes('bingbot')) return 'Bingbot';
   if (u.includes('applebot')) return 'Applebot';
   if (u.includes('amazonbot')) return 'Amazonbot';
-  if (u.includes('baiduspider')) return 'Baiduspider';
   if (u.includes('petalbot')) return 'PetalBot | Huawei';
   if (u.includes('yandex')) return 'YandexBot';
   if (u.includes('duckduckbot')) return 'DuckDuckBot';
-  if (u.includes('tiktokspider')) return 'TikTokSpider | TikTok';
   if (u.includes('bytespider')) return 'ByteSpider | TikTok';
-  // — SEO Tools —
   if (u.includes('ahrefsbot')) return 'AhrefsBot';
   if (u.includes('semrushbot')) return 'SemrushBot';
   if (u.includes('mj12bot')) return 'MajesticBot';
   if (u.includes('dotbot') || u.includes('moz.com')) return 'MozBot';
   if (u.includes('blexbot') || u.includes('seranking')) return 'SE Ranking Bot';
-  if (u.includes('serpstatbot')) return 'SerpstatBot';
-  if (u.includes('dataforseo')) return 'DataForSeoBot';
   if (u.includes('barkrowler') || u.includes('babbar')) return 'BabbarBot';
   if (u.includes('sistrix')) return 'SistrixBot';
   if (u.includes('screaming frog')) return 'Screaming Frog';
-  // — Ads & Social —
   if (u.includes('adsbot') || u.includes('mediapartners')) return 'Google Ads Bot';
   if (u.includes('facebookexternalhit') || u.includes('facebot')) return 'Facebook Bot';
   if (u.includes('twitterbot')) return 'Twitter Bot';
   if (u.includes('linkedinbot')) return 'LinkedIn Bot';
-  // — Browsers —
   if (u.includes('chrome') && !u.includes('bot')) return 'Chrome Browser';
   if (u.includes('firefox') && !u.includes('bot')) return 'Firefox Browser';
   if (u.includes('safari') && !u.includes('chrome') && !u.includes('bot')) return 'Safari Browser';
@@ -68,9 +55,8 @@ const categorizeUA = (ua) => {
 const URL_BOTS = new Set([
   'GPTBot | OpenAI', 'OAI-SearchBot | OpenAI', 'ChatGPT-User | OpenAI',
   'ClaudeBot | Anthropic', 'PerplexityBot', 'CohereBot', 'MetaBot',
-  'Gemini-Deep-Research | Google', 'Google-Extended | Google',
-  'Googlebot', 'Bingbot', 'Baiduspider', 'YandexBot', 'DuckDuckBot',
-  'AhrefsBot', 'SemrushBot', 'SerpstatBot', 'DataForSeoBot', 'Other Bot',
+  'Googlebot', 'Bingbot', 'YandexBot', 'DuckDuckBot',
+  'AhrefsBot', 'SemrushBot', 'Other Bot',
 ]);
 
 const MONTHS = { Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11 };
@@ -98,7 +84,7 @@ const processFile = (filePath, urlMap, statsMap) => new Promise((resolve, reject
     const sk = date + '\x00' + hour + '\x00' + botType + '\x00' + status;
     statsMap.set(sk, (statsMap.get(sk) || 0) + 1);
     if (URL_BOTS.has(botType)) {
-      const uk = url + '\x00' + botType;
+      const uk = url + '\x00' + botType + '\x00' + status;
       urlMap.set(uk, (urlMap.get(uk) || 0) + 1);
     }
     count++;
@@ -110,10 +96,12 @@ const processFile = (filePath, urlMap, statsMap) => new Promise((resolve, reject
 
 const flushUrlMap = (urlMap, writer) => {
   for (const [k, v] of urlMap) {
-    const idx = k.lastIndexOf('\x00');
-    const url = k.slice(0, idx);
-    const botType = k.slice(idx + 1);
-    writer.write('"' + url.replace(/"/g, '""') + '","' + botType + '",' + v + '\n');
+    const parts = k.split('\x00');
+    // url may contain \x00? No — only botType + status are appended. So parts[0..n-3] = url, last two = botType, status
+    const status = parts[parts.length - 1];
+    const botType = parts[parts.length - 2];
+    const url = parts.slice(0, parts.length - 2).join('\x00');
+    writer.write('"' + url.replace(/"/g, '""') + '","' + botType + '",' + status + ',' + v + '\n');
   }
   urlMap.clear();
 };
@@ -180,12 +168,12 @@ try {
   execSync(
     'sort ' + rawUrlPath + ' | ' +
     "awk -F',' 'BEGIN{OFS=\",\"} {" +
-    "  key=$1\",\"$2;" +
+    "  key=$1\",\"$2\",\"$3;" +
     "  n=split($0,a,\",\"); c=a[n];" +
     "  counts[key]+=c" +
     "} END{for(k in counts) print k\",\"counts[k]}' | " +
-    'sort -t, -k3 -rn > /tmp/log-urls-sorted.csv && ' +
-    'echo "url,botType,count" > log-urls.csv && ' +
+    'sort -t, -k4 -rn > /tmp/log-urls-sorted.csv && ' +
+    'echo "url,botType,status,count" > log-urls.csv && ' +
     'cat /tmp/log-urls-sorted.csv >> log-urls.csv',
     { stdio: 'inherit' }
   );
