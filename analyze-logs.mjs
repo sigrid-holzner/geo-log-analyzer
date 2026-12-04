@@ -212,7 +212,7 @@ const USER_AI = ['ChatGPT-User | OpenAI', 'Claude-User | Anthropic', 'Perplexity
 const quota = new Map([...perBot.keys()].map(b => [b, 0]));
 let left = Math.min(MAX_URL_ROWS, all.length);
 for (const b of USER_AI) if (perBot.has(b)) { const n = Math.min(perBot.get(b).length, left); quota.set(b, n); left -= n; }
-let open = [...perBot.keys()].filter(b => quota.get(b) < perBot.get(b).length);
+let open = [...perBot.keys()].sort().filter(b => quota.get(b) < perBot.get(b).length);
 while (left > 0 && open.length) {
   const share = Math.max(1, Math.floor(left / open.length));
   const next = [];

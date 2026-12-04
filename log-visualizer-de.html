@@ -58,6 +58,7 @@ header h1 em { font-style:italic; color:var(--petrol); }
   background:var(--mint); color:var(--petrol); border:1px solid rgba(var(--petrol-rgb),0.15);
 }
 .stats-row { display:flex; gap:20px; margin-left:auto; }
+#save-csv-btn + .stats-row { margin-left:20px; }
 .stat { text-align:right; }
 .stat-val { font-family:var(--font-display); font-size:1.1rem; font-weight:400; color:var(--ink); }
 .stat-lbl { font-size:0.65rem; color:var(--ink-muted); font-weight:500; letter-spacing:0.03em; }
@@ -304,7 +305,8 @@ canvas { max-height:260px; }
 <header>
   <div class="header-inner">
     <h1>Log Analyzer — <em>Bots & AI</em></h1>
-    <span class="badge">CSV Edition + Bing AI Merge</span>
+    <span class="badge">Logs + CSV + Bing AI Merge</span>
+    <button type="button" class="export-btn" id="save-csv-btn" style="display:none;margin-left:auto" onclick="saveImportAsCsv()">Als CSV speichern</button>
     <div class="stats-row" id="header-stats" style="display:none">
       <div class="stat"><div class="stat-val" id="h-lines">0</div><div class="stat-lbl">Log-Zeilen</div></div>
       <div class="stat"><div class="stat-val" id="h-filtered" style="color:var(--petrol)">0</div><div class="stat-lbl">gefiltert</div></div>
@@ -314,17 +316,22 @@ canvas { max-height:260px; }
 </header>
 
 <div id="dropzone">
-  <input type="file" id="file-input" accept=".csv" multiple>
+  <input type="file" id="file-input" accept=".csv,.log,.gz,.txt" multiple>
+  <input type="file" id="folder-input" webkitdirectory multiple style="display:none">
   <div class="dz-icon">📂</div>
-  <h2>CSV-Dateien hier ablegen</h2>
+  <h2>Logfiles oder CSV-Dateien hier ablegen</h2>
   <p>
-    Erst Script ausführen:<br>
-    <code style="color:var(--petrol);font-weight:600">node analyze-logs.mjs /path/to/logs/</code><br><br>
-    Dann <strong>log-stats.csv</strong> + <strong>log-urls.csv</strong> reinziehen (beide gleichzeitig)
+    Server-Logs (<strong>.log</strong> oder <strong>.gz</strong>) einfach reinziehen, gern den ganzen Ordner.<br>
+    Die Dateien werden nur in diesem Browser gelesen, nichts wird hochgeladen.<br>
+    <span style="font-size:0.78rem">.rar- oder .zip-Archive bitte vorher entpacken.</span><br><br>
+    <button type="button" class="export-btn" id="pick-folder-btn" style="margin-right:6px">Ordner auswählen</button>
+    <button type="button" class="export-btn" id="pick-files-btn">Dateien auswählen</button><br><br>
+    <span style="font-size:0.78rem">Schon ausgewertet? <strong>log-stats.csv</strong> + <strong>log-urls.csv</strong> gleichzeitig reinziehen<br>
+    (aus „Als CSV speichern“ oder <code style="color:var(--petrol)">node analyze-logs.mjs /path/to/logs/</code>).</span>
   </p>
 </div>
 
-<div id="loading"><div class="spinner"></div><div id="loading-text">Lade...</div></div>
+<div id="loading"><div class="spinner"></div><div id="loading-bar" style="display:none;max-width:420px;height:6px;margin:0 auto 14px;background:var(--cream-dark);border-radius:6px;overflow:hidden"><div id="loading-bar-fill" style="height:100%;width:0;background:var(--petrol);transition:width .3s"></div></div><div id="loading-text">Lade...</div></div>
 
 <div id="app">
   <div class="layout">
@@ -525,6 +532,201 @@ canvas { max-height:260px; }
   </div>
 </div>
 
+<script type="text/plain" id="log-worker-src">
+// Laeuft als Web Worker: liest Server-Logs (.log / .gz) und zaehlt wie analyze-logs.mjs.
+// Die Dateien verlassen den Rechner nicht.
+const MONTHS = { Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11 };
+const REGEX = /^(\S+)\s+\S+\s+\S+\s+\[([^\]]+)\]\s+"([^"]*)"\s+(\d+)\s+(?:\d+|-)\s+"[^"]*"\s+"([^"]*)"/;
+
+const categorizeUA = (ua) => {
+  if (!ua || ua === '-') return 'Unknown';
+  const u = ua.toLowerCase();
+  if (u.includes('oai-searchbot')) return 'OAI-SearchBot | OpenAI';
+  if (u.includes('chatgpt-user')) return 'ChatGPT-User | OpenAI';
+  if (u.includes('gptbot') || u.includes('chatgpt')) return 'GPTBot | OpenAI';
+  if (u.includes('claude-user')) return 'Claude-User | Anthropic';
+  if (u.includes('claude-searchbot')) return 'Claude-SearchBot | Anthropic';
+  if (u.includes('claudebot')) return 'ClaudeBot | Anthropic';
+  if (/claude\/\d/.test(u)) return 'Claude App | Anthropic';
+  if (u.includes('anthropic') || u.includes('claude')) return 'ClaudeBot | Anthropic';
+  if (u.includes('perplexity-user')) return 'Perplexity-User';
+  if (u.includes('perplexity')) return 'PerplexityBot';
+  if (u.includes('mistralai-user')) return 'MistralAI-User | Mistral';
+  if (u.includes('deepseekbot')) return 'DeepSeekBot';
+  if (u.includes('kimi-searchbot')) return 'Kimi-SearchBot | Moonshot';
+  if (u.includes('exasearchbot') || u.includes('crawler.exa.ai')) return 'ExaSearchBot | Exa';
+  if (u.includes('duckassistbot')) return 'DuckAssistBot | DuckDuckGo';
+  if (u.includes('youbot')) return 'YouBot | You.com';
+  if (u.includes('ccbot')) return 'CCBot | Common Crawl';
+  if (u.includes('cohere')) return 'CohereBot';
+  if (u.includes('gemini-deep-research')) return 'Gemini-Deep-Research | Google';
+  if (u.includes('google-cloudvertexbot')) return 'Google-CloudVertexBot | Google';
+  if (u.includes('googleother')) return 'GoogleOther | Google';
+  if (u.includes('meta-externalagent')) return 'MetaBot';
+  if (u.includes('meta-externalfetcher')) return 'Meta-ExternalFetcher | Meta';
+  if (u.includes('meta-webindexer')) return 'Meta-WebIndexer | Meta';
+  if (u.includes('meta-externalads')) return 'Meta Ads Bot';
+  if (u.includes('googlebot')) return 'Googlebot';
+  if (u.includes('bingbot')) return 'Bingbot';
+  if (u.includes('applebot')) return 'Applebot';
+  if (u.includes('amazonbot')) return 'Amazonbot';
+  if (u.includes('baiduspider')) return 'Baiduspider';
+  if (u.includes('petalbot')) return 'PetalBot | Huawei';
+  if (u.includes('yandex')) return 'YandexBot';
+  if (u.includes('duckduckbot')) return 'DuckDuckBot';
+  if (u.includes('bytespider')) return 'ByteSpider | TikTok';
+  if (u.includes('tiktokspider')) return 'TikTokSpider | TikTok';
+  if (u.includes('ahrefsbot')) return 'AhrefsBot';
+  if (u.includes('semrushbot')) return 'SemrushBot';
+  if (u.includes('mj12bot')) return 'MajesticBot';
+  if (u.includes('dotbot') || u.includes('moz.com')) return 'MozBot';
+  if (u.includes('blexbot') || u.includes('seranking')) return 'SE Ranking Bot';
+  if (u.includes('serpstatbot')) return 'SerpstatBot';
+  if (u.includes('dataforseobot')) return 'DataForSeoBot';
+  if (u.includes('barkrowler') || u.includes('babbar')) return 'BabbarBot';
+  if (u.includes('sistrix')) return 'SistrixBot';
+  if (u.includes('screaming frog')) return 'Screaming Frog';
+  if (u.includes('adsbot') || u.includes('mediapartners')) return 'Google Ads Bot';
+  if (u.includes('facebookexternalhit') || u.includes('facebot')) return 'Facebook Bot';
+  if (u.includes('twitterbot')) return 'Twitter Bot';
+  if (u.includes('linkedinbot')) return 'LinkedIn Bot';
+  if (u.includes('chrome') && !u.includes('bot')) return 'Chrome Browser';
+  if (u.includes('firefox') && !u.includes('bot')) return 'Firefox Browser';
+  if (u.includes('safari') && !u.includes('chrome') && !u.includes('bot')) return 'Safari Browser';
+  if (u.includes('edge') || u.includes('edg/')) return 'Edge Browser';
+  if (u.includes('opera') || u.includes('opr/')) return 'Opera Browser';
+  if (u.includes('bot') || u.includes('crawler') || u.includes('spider')) return 'Other Bot';
+  return 'Other';
+};
+
+// Bots, deren URLs in log-urls.csv landen (wie analyze-logs.mjs)
+const URL_BOTS = new Set([
+  'GPTBot | OpenAI', 'OAI-SearchBot | OpenAI', 'ChatGPT-User | OpenAI',
+  'ClaudeBot | Anthropic', 'Claude-User | Anthropic', 'Claude-SearchBot | Anthropic', 'Claude App | Anthropic',
+  'PerplexityBot', 'Perplexity-User', 'CohereBot', 'MetaBot',
+  'Meta-ExternalFetcher | Meta', 'Meta-WebIndexer | Meta',
+  'MistralAI-User | Mistral', 'DeepSeekBot', 'Kimi-SearchBot | Moonshot', 'ExaSearchBot | Exa',
+  'DuckAssistBot | DuckDuckGo', 'YouBot | You.com', 'CCBot | Common Crawl',
+  'Gemini-Deep-Research | Google', 'Google-CloudVertexBot | Google', 'GoogleOther | Google',
+  'Googlebot', 'Bingbot', 'Applebot', 'Amazonbot', 'Baiduspider', 'YandexBot', 'DuckDuckBot',
+  'AhrefsBot', 'SemrushBot', 'Other Bot',
+]);
+
+const USER_AI = ['ChatGPT-User | OpenAI', 'Claude-User | Anthropic', 'Perplexity-User', 'MistralAI-User | Mistral',
+  'DuckAssistBot | DuckDuckGo', 'Meta-ExternalFetcher | Meta', 'Gemini-Deep-Research | Google', 'Claude App | Anthropic'];
+
+// Neue Schluessel kopieren, sonst haelt jeder Schluessel die ganze Log-Zeile im Speicher fest
+const own = (s) => JSON.parse(JSON.stringify(s));
+
+postMessage({ type: 'ready' });
+self.onmessage = async (e) => {
+  const { files, maxUrlRows } = e.data;
+  // Tagesdateien JJJJMMTT-access.log(.gz): liegt ein Tag doppelt vor, zaehlt er nur einmal
+  const byDay = new Map(), other = [];
+  for (const f of files) {
+    const m = f.name.match(/^(\d{8})-access\.log(\.gz)?$/);
+    if (m) { const p = byDay.get(m[1]); if (!p || (m[2] && !p.name.endsWith('.gz'))) byDay.set(m[1], f); }
+    else other.push(f);
+  }
+  const todo = [...byDay.keys()].sort().map(k => byDay.get(k)).concat(other.sort((a, b) => a.name.localeCompare(b.name)));
+  const doubles = files.length - todo.length;
+  const totalBytes = todo.reduce((s, f) => s + f.size, 0);
+  let doneBytes = 0, total = 0, unparsed = 0, lastPost = 0;
+  const errors = [];
+  const statsMap = new Map(), urlMap = new Map();
+
+  const handle = (line) => {
+    if (line.length < 10) return;
+    const m = line.match(REGEX);
+    if (!m) { unparsed++; return; }
+    const ts = m[2], req = m[3], status = m[4], ua = m[5];
+    const dm = ts.match(/^(\d+)\/(\w+)\/(\d+):(\d+)/);
+    if (!dm || MONTHS[dm[2]] === undefined) { unparsed++; return; }
+    const date = dm[3] + '-' + String(MONTHS[dm[2]] + 1).padStart(2, '0') + '-' + dm[1].padStart(2, '0');
+    const botType = categorizeUA(ua);
+    const sk = date + '\x00' + dm[4] + '\x00' + botType + '\x00' + status;
+    const sc = statsMap.get(sk);
+    if (sc) statsMap.set(sk, sc + 1); else statsMap.set(own(sk), 1);
+    if (URL_BOTS.has(botType)) {
+      const url = (req.split(' ')[1] || '').split('?')[0];
+      const uk = url + '\x00' + botType + '\x00' + status;
+      const uc = urlMap.get(uk);
+      if (uc) urlMap.set(uk, uc + 1); else urlMap.set(own(uk), 1);
+    }
+    total++;
+  };
+
+  for (let i = 0; i < todo.length; i++) {
+    const f = todo[i];
+    const startBytes = doneBytes;
+    try {
+      let stream = f.stream().pipeThrough(new TransformStream({
+        transform(chunk, ctl) { doneBytes += chunk.byteLength; ctl.enqueue(chunk); }
+      }));
+      if (f.name.toLowerCase().endsWith('.gz')) stream = stream.pipeThrough(new DecompressionStream('gzip'));
+      const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += value;
+        let start = 0, nl;
+        while ((nl = buf.indexOf('\n', start)) !== -1) {
+          let end = nl; if (end > start && buf.charCodeAt(end - 1) === 13) end--;
+          handle(buf.slice(start, end));
+          start = nl + 1;
+        }
+        buf = buf.slice(start);
+        const now = Date.now();
+        if (now - lastPost > 300) { lastPost = now; postMessage({ type: 'progress', i, n: todo.length, name: f.name, doneBytes, totalBytes, lines: total }); }
+      }
+      if (buf) handle(buf.replace(/\r$/, ''));
+    } catch (err) {
+      errors.push(f.name + ': ' + (err && err.message || err));
+      doneBytes = startBytes + f.size;
+    }
+  }
+  postMessage({ type: 'progress', i: todo.length - 1, n: todo.length, name: '', doneBytes: totalBytes, totalBytes, lines: total, finishing: true });
+
+  const stats = [];
+  for (const [k, v] of statsMap) {
+    const p = k.split('\x00');
+    stats.push({ date: p[0], hour: p[1], botType: p[2], status: p[3], count: v });
+  }
+  statsMap.clear();
+  // URL-Zeilen begrenzen wie analyze-logs.mjs: KI-Abrufe durch Nutzer vollstaendig, Rest gleich verteilt je Bot
+  const perBot = new Map();
+  for (const [k, v] of urlMap) {
+    const i2 = k.lastIndexOf('\x00'), i1 = k.lastIndexOf('\x00', i2 - 1);
+    const r = { url: k.slice(0, i1), botType: k.slice(i1 + 1, i2), status: k.slice(i2 + 1), count: v };
+    if (!perBot.has(r.botType)) perBot.set(r.botType, []);
+    perBot.get(r.botType).push(r);
+  }
+  const urlRowsAll = urlMap.size;
+  urlMap.clear();
+  for (const rows of perBot.values()) rows.sort((a, b) => b.count - a.count);
+  const quota = new Map([...perBot.keys()].map(b => [b, 0]));
+  let left = Math.min(maxUrlRows, urlRowsAll);
+  for (const b of USER_AI) if (perBot.has(b)) { const n = Math.min(perBot.get(b).length, left); quota.set(b, n); left -= n; }
+  let open = [...perBot.keys()].sort().filter(b => quota.get(b) < perBot.get(b).length);
+  while (left > 0 && open.length) {
+    const share = Math.max(1, Math.floor(left / open.length));
+    const next = [];
+    for (const b of open) {
+      if (left <= 0) break;
+      const add = Math.min(share, perBot.get(b).length - quota.get(b), left);
+      quota.set(b, quota.get(b) + add); left -= add;
+      if (quota.get(b) < perBot.get(b).length) next.push(b);
+    }
+    open = next;
+  }
+  let urls = [];
+  for (const [b, rows] of perBot) urls = urls.concat(rows.slice(0, quota.get(b)));
+  urls.sort((a, b) => b.count - a.count);
+  postMessage({ type: 'done', stats, urls, info: { files: todo.length, doubles, lines: total, unparsed, urlRowsAll, errors } });
+};
+</script>
+
 <script>
 // ── Chart.js global defaults for CI ──
 Chart.defaults.font.family = "'DM Sans', system-ui, sans-serif";
@@ -620,11 +822,92 @@ function parseCSVLine(line) {
 }
 
 // ── Loading ──
+const LOG_TXT = {
+  reading: 'Lese Datei {i} von {n}: {name}', progress: '{pct} % gelesen · {lines} Zeilen', finishing: 'Fast fertig: Zahlen werden zusammengestellt …',
+  loading: 'Lade {name} …', nofiles: 'Keine Logfiles oder CSV-Dateien gefunden. Erwartet werden .log, .gz oder .csv. Archive (.rar, .zip) bitte vorher entpacken.', nolines: 'In den Dateien wurde keine lesbare Log-Zeile gefunden. Erwartet wird das Apache/Nginx-Format „Combined Log Format“.',
+  errfiles: 'Diese Dateien konnten nicht gelesen werden:', failed: 'Einlesen abgebrochen: ', oldbrowser: 'Dieser Browser kann .gz-Dateien nicht selbst entpacken. Bitte eine aktuelle Version von Chrome, Edge, Firefox oder Safari nutzen.'
+};
+const MAX_URL_ROWS = 150000;
+const LOG_LOCALE = 'de';
+let lastImport = null;
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+const isLogFile = (n) => /\.(log|gz|txt)$/i.test(n) || /\.log\.\d+$/i.test(n);
+
+function showDropzone() {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('loading-bar').style.display = 'none';
+  document.getElementById('dropzone').style.display = 'block';
+}
+
+// Liest Server-Logs im Hintergrund (Web Worker), damit die Seite nicht einfriert.
+// Startet der Worker nicht (manche Browser erlauben das bei per Doppelklick geoeffneten Dateien nicht),
+// laeuft derselbe Code direkt in der Seite.
+function importLogs(logFiles) {
+  return new Promise((resolve, reject) => {
+    const src = document.getElementById('log-worker-src').textContent;
+    const bar = document.getElementById('loading-bar'), barFill = document.getElementById('loading-bar-fill');
+    const txt = document.getElementById('loading-text');
+    bar.style.display = 'block';
+    let finished = false, started = false, w = null, url = null, timer = null;
+    const onMsg = (d) => {
+      if (finished) return;
+      if (d.type === 'ready') return;
+      if (d.type === 'progress') {
+        const pct = d.totalBytes ? Math.min(100, d.doneBytes / d.totalBytes * 100) : 0;
+        barFill.style.width = pct.toFixed(1) + '%';
+        txt.innerHTML = d.finishing ? LOG_TXT.finishing
+          : fill(LOG_TXT.reading, { i: d.i + 1, n: d.n, name: d.name.replace(/</g, '&lt;') }) + '<br>'
+            + fill(LOG_TXT.progress, { pct: Math.floor(pct), lines: d.lines.toLocaleString(LOG_LOCALE) });
+      } else if (d.type === 'done') {
+        finished = true; cleanup(); resolve(d);
+      }
+    };
+    const cleanup = () => { clearTimeout(timer); if (w) w.terminate(); if (url) URL.revokeObjectURL(url); };
+    const runInPage = () => {
+      if (started) return; started = true; cleanup(); w = null;
+      const self = {};
+      const post = (m) => { onMsg(m); };
+      try {
+        new Function('self', 'postMessage', src)(self, post);
+        Promise.resolve(self.onmessage({ data: { files: logFiles, maxUrlRows: MAX_URL_ROWS } })).catch(err => { if (!finished) { finished = true; reject(err); } });
+      } catch (err) { finished = true; reject(err); }
+    };
+    try {
+      url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      w = new Worker(url);
+      w.onmessage = (e) => {
+        if (e.data.type === 'ready' && !started) {
+          started = true; clearTimeout(timer);
+          w.postMessage({ files: logFiles, maxUrlRows: MAX_URL_ROWS });
+        }
+        onMsg(e.data);
+      };
+      w.onerror = (e) => { e.preventDefault && e.preventDefault(); if (!started) runInPage(); else if (!finished) { finished = true; cleanup(); reject(new Error(e.message || 'Worker')); } };
+      timer = setTimeout(runInPage, 2000);
+    } catch (err) { runInPage(); }
+  });
+}
+
 async function loadFiles(files) {
+  files = files.filter(f => f && f.name && !f.name.startsWith('.'));
+  const csvFiles = files.filter(f => /\.csv$/i.test(f.name));
+  const logFiles = files.filter(f => !/\.csv$/i.test(f.name) && isLogFile(f.name));
+  if (!csvFiles.length && !logFiles.length) { alert(LOG_TXT.nofiles); return; }
   document.getElementById('dropzone').style.display = 'none';
   document.getElementById('loading').style.display = 'block';
-  for (const file of files) {
-    document.getElementById('loading-text').textContent = 'Lade ' + file.name + '...';
+  if (logFiles.length) {
+    if (typeof DecompressionStream === 'undefined' && logFiles.some(f => /\.gz$/i.test(f.name))) { alert(LOG_TXT.oldbrowser); showDropzone(); return; }
+    let d;
+    try { d = await importLogs(logFiles); }
+    catch (err) { alert(LOG_TXT.failed + err.message); showDropzone(); return; }
+    if (d.info.errors.length) alert(LOG_TXT.errfiles + '\n' + d.info.errors.join('\n'));
+    if (!d.info.lines) { alert(LOG_TXT.nolines); showDropzone(); return; }
+    statsData = d.stats; urlData = d.urls; lastImport = d.info;
+    document.getElementById('loading-bar').style.display = 'none';
+    document.getElementById('save-csv-btn').style.display = '';
+  }
+  for (const file of csvFiles) {
+    document.getElementById('loading-text').textContent = fill(LOG_TXT.loading, { name: file.name });
     await new Promise(r => setTimeout(r, 30));
     const text = await file.text();
     const rows = parseCSV(text);
@@ -637,6 +920,24 @@ async function loadFiles(files) {
   }
   document.getElementById('loading').style.display = 'none';
   init();
+}
+
+// Speichert die eingelesenen Zahlen als log-stats.csv + log-urls.csv (gleiches Format wie analyze-logs.mjs)
+function saveImportAsCsv() {
+  const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+  const stats = ['date,hour,botType,status,count'];
+  statsData.slice().sort((a, b) => (a.date + a.hour).localeCompare(b.date + b.hour)).forEach(r =>
+    stats.push(r.date + ',' + r.hour + ',' + q(r.botType) + ',' + r.status + ',' + r.count));
+  const urls = ['url,botType,status,count'];
+  urlData.forEach(r => urls.push(q(r.url) + ',' + q(r.botType) + ',' + r.status + ',' + r.count));
+  const dl = (name, lines) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8;' }));
+    a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  dl('log-stats.csv', stats);
+  setTimeout(() => dl('log-urls.csv', urls), 400);
 }
 
 function init() {
@@ -1360,8 +1661,30 @@ function dc(id) { if(charts[id]){charts[id].destroy();delete charts[id];} }
 const dz = document.getElementById('dropzone');
 dz.addEventListener('dragover', e=>{e.preventDefault();dz.classList.add('dragover')});
 dz.addEventListener('dragleave', ()=>dz.classList.remove('dragover'));
-dz.addEventListener('drop', e=>{e.preventDefault();dz.classList.remove('dragover');loadFiles(Array.from(e.dataTransfer.files))});
-dz.addEventListener('click', ()=>document.getElementById('file-input').click());
+// Ganze Ordner aufloesen (Drag & Drop)
+async function filesFromDrop(dt) {
+  const entries = [...(dt.items || [])].map(it => it.webkitGetAsEntry ? it.webkitGetAsEntry() : null);
+  if (!entries.some(en => en && en.isDirectory)) return Array.from(dt.files);
+  const out = [];
+  const walk = async (entry) => {
+    if (entry.isFile) out.push(await new Promise((res, rej) => entry.file(res, rej)));
+    else if (entry.isDirectory) {
+      const r = entry.createReader();
+      for (;;) {
+        const batch = await new Promise((res, rej) => r.readEntries(res, rej));
+        if (!batch.length) break;
+        for (const b of batch) await walk(b);
+      }
+    }
+  };
+  for (const en of entries) if (en) await walk(en);
+  return out;
+}
+dz.addEventListener('drop', async e => { e.preventDefault(); dz.classList.remove('dragover'); loadFiles(await filesFromDrop(e.dataTransfer)); });
+dz.addEventListener('click', e => { if (e.target.closest('button')) return; document.getElementById('file-input').click(); });
+document.getElementById('pick-files-btn').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('pick-folder-btn').addEventListener('click', () => document.getElementById('folder-input').click());
+document.getElementById('folder-input').addEventListener('change', e => loadFiles(Array.from(e.target.files)));
 document.getElementById('file-input').addEventListener('change', e=>loadFiles(Array.from(e.target.files)));
 </script>
 </body>

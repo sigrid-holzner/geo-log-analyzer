@@ -6,11 +6,11 @@ Built for SEO/GEO practitioners who want to understand how AI systems interact w
 
 ## What it does
 
-**1. Log Analysis** (`analyze-logs.mjs`)
+**1. Log Analysis** (in the dashboard, or `analyze-logs.mjs`)
 Parses Apache/Nginx access logs and categorizes every request by bot type. Separates AI bots (ChatGPT-User, GPTBot, ClaudeBot, PerplexityBot, etc.) from search engines, SEO tools, and browsers. Outputs two CSVs: aggregated stats by date/hour/bot/status, and URL-level hit counts per bot.
 
 **2. Visual Dashboard** (`log-visualizer-de.html` / `log-visualizer-en.html`)
-Client-side HTML dashboard, available in German and English. Drop in the CSVs, get interactive charts: bot distribution, AI bot timeline, hourly patterns, response codes, and a filterable URL table with per-URL status breakdown and export.
+Client-side HTML dashboard, available in German and English. Drop in your raw server logs (or a whole log folder) or the CSVs, get interactive charts: bot distribution, AI bot timeline, hourly patterns, response codes, and a filterable URL table with per-URL status breakdown and export.
 
 **3. Bing AI Merge** (built into the dashboard)
 Upload Bing Webmaster Tools AI Performance exports (AIPageStatsReport.csv + AISearchQueriesReport.csv) alongside your log data. The dashboard merges both sources at URL level and shows:
@@ -27,38 +27,46 @@ When I combined both for a client, the divergence was striking: Copilot concentr
 
 ## Requirements
 
-- Node.js 18+
+- A current browser (Chrome, Edge, Firefox or Safari)
 - Server access logs in Apache Combined Log Format (plain text or .gz)
+- Only for the optional script: Node.js 18+
 
-No dependencies. No npm install. Both files run standalone.
+No dependencies. No npm install. Every file runs standalone.
 
 ## Usage
 
-### Step 1: Analyze logs
+### Step 1: Load your logs into the dashboard
+
+Open `log-visualizer-de.html` (German) or `log-visualizer-en.html` (English) in your browser and drag your log files onto the dropzone, or click "Choose folder" and pick the folder with your logs.
+
+- Accepts `.log`, `.gz` and `.txt` files, also whole folders. Unpack `.rar` or `.zip` archives first.
+- **Your logs never leave your computer.** The browser reads and counts them locally; nothing is uploaded.
+- One month of logs (2 million lines) loads in about 4 seconds, a full year (138 million lines) in about 3 minutes (measured on a MacBook; about 2 GB of memory). A progress bar shows how far it is.
+- Daily files named `YYYYMMDD-access.log` or `YYYYMMDD-access.log.gz`: if the same day exists twice (`.log` next to `.log.gz`), it is counted once.
+- Click **"Save as CSV"** afterwards to keep the result. Next time, drag in the two CSV files instead of the logs; that loads in seconds.
+
+**Why the URL table is capped:** a year of logs produces several million URL rows, which crashes the browser. The URL table keeps 150,000 rows:
+- AI fetches triggered by a person (ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, DuckAssistBot, Meta-ExternalFetcher, Gemini-Deep-Research, Claude App) are always complete.
+- Every other bot gets an equal share of the remaining rows, its most-hit URLs first, so every bot shows up in the URL tab.
+
+The overview, timeline and bot charts always count all requests.
+
+### Alternative: analyze logs with the script
+
+For very large log sets or automated runs:
 
 ```bash
 node analyze-logs.mjs /path/to/your/logfiles/ [output-folder] [max-url-rows]
 ```
 
-The script reads daily log files named `YYYYMMDD-access.log` or `YYYYMMDD-access.log.gz`, streams them (a full year of 130+ million lines works), and writes:
+It counts exactly like the dashboard and writes:
 - `log-stats.csv` — complete: date, hour, bot type, status code, count
-- `log-urls.csv` — per URL: url, bot type, status code, count
+- `log-urls.csv` — per URL: url, bot type, status code, count (capped as above, default 150,000 rows)
 - `lauf.txt` — run summary: lines read, rows kept per bot
 
-Output goes to the current folder unless you pass an output folder. A full year (130+ million lines) needs about 2 GB of RAM; the script raises Node's memory limit by itself.
+Output goes to the current folder unless you pass an output folder. A full year (130+ million lines) needs about 2 GB of RAM; the script raises Node's memory limit by itself. Raise the URL cap with the third argument if your browser has room; above about 250,000 rows the browser tab uses more than 1.5 GB of memory. Then drag both CSV files onto the dashboard.
 
-**Why log-urls.csv is capped:** a year of logs produces several million URL rows, which crashes the browser when loaded into the dashboard. By default the file is capped at 150,000 rows (about 15 MB, loads in about 3 seconds):
-- AI fetches triggered by a person (ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, DuckAssistBot, Meta-ExternalFetcher, Gemini-Deep-Research, Claude App) are always complete.
-- Every other bot gets an equal share of the remaining rows, its most-hit URLs first, so every bot shows up in the URL tab.
-- `lauf.txt` lists per bot how many rows and hits are included.
-
-The overview, timeline and bot charts use `log-stats.csv` and always show all requests. Raise the cap with the third argument if your browser has room; above about 250,000 rows the tab uses more than 1.5 GB of memory.
-
-If the same day exists twice (`.log` next to `.log.gz`), it is counted once.
-
-### Step 2: Open the dashboard
-
-Open `log-visualizer-de.html` (German) or `log-visualizer-en.html` (English) in any browser. Drag both CSV files onto the dropzone.
+### Step 2: Explore
 
 The URL tab carries its own filter bar (bot group, company, status code) synced with the sidebar, and shows a per-URL HTTP status breakdown — useful for spotting URLs that a bot hits repeatedly but only receives errors or connection drops on.
 
