@@ -299,6 +299,13 @@ canvas { max-height:260px; }
 .signal-badge.bing-only { background:rgba(59,130,246,0.08); color:var(--blue); border:1px solid rgba(59,130,246,0.2); }
 .signal-badge.log-only { background:rgba(196,149,106,0.1); color:var(--orange); border:1px solid rgba(196,149,106,0.25); }
 .signal-badge.gap { background:rgba(180,67,51,0.08); color:var(--red); border:1px solid rgba(180,67,51,0.2); }
+.signal-legend { margin-top:16px; font-size:0.72rem; line-height:2.1; color:var(--ink-light); }
+.signal-legend .signal-badge { margin-right:6px; }
+.signal-legend em { display:block; margin-top:6px; color:var(--ink-muted); line-height:1.5; }
+#tip { position:fixed; z-index:9999; max-width:300px; padding:8px 11px; border-radius:8px; background:#1f2a28; color:#fff; font-size:0.72rem; line-height:1.45; pointer-events:none; box-shadow:0 4px 14px rgba(0,0,0,0.18); display:none; }
+[data-tip] { cursor:help; }
+.chip[data-tip] { cursor:pointer; }
+.sidebar-hint { font-size:0.62rem; color:var(--ink-muted); margin:-4px 0 10px; }
 </style>
 </head>
 <body>
@@ -343,6 +350,7 @@ canvas { max-height:260px; }
 
       <div class="filter-section">
         <span class="filter-label">Bot Group</span>
+        <div class="sidebar-hint">Hover over a button for an explanation</div>
         <div class="chip-group" id="chips-group"></div>
       </div>
 
@@ -480,32 +488,32 @@ canvas { max-height:260px; }
         </div>
         <div id="merge-kpis" style="display:none">
           <div class="grid-4" style="margin-bottom:18px">
-            <div class="kpi kpi-blue"><div class="kpi-label">Bing AI Citations (Total)</div><div class="kpi-value" id="mkpi-citations">—</div></div>
-            <div class="kpi kpi-green"><div class="kpi-label">ChatGPT-User Log Hits (Filtered)</div><div class="kpi-value" id="mkpi-loghits">—</div></div>
-            <div class="kpi kpi-orange"><div class="kpi-label">Pages Only in Bing</div><div class="kpi-value" id="mkpi-bing-only">—</div></div>
-            <div class="kpi kpi-red"><div class="kpi-label">Pages Only in ChatGPT</div><div class="kpi-value" id="mkpi-log-only">—</div></div>
+            <div class="kpi kpi-blue"><div class="kpi-label" data-tip="How often Bing AI (Microsoft Copilot and AI answers in Bing search) cited your pages as a source. From the Bing export AIPageStatsReport.csv.">Citations in Bing AI (total)</div><div class="kpi-value" id="mkpi-citations">—</div></div>
+            <div class="kpi kpi-green"><div class="kpi-label" data-tip="Fetches by ChatGPT-User (ChatGPT opens the page for a user question) and OAI-SearchBot (ChatGPT search index) in your server logs. Without images, scripts and technical URLs.">ChatGPT fetches (from logs)</div><div class="kpi-value" id="mkpi-loghits">—</div></div>
+            <div class="kpi kpi-orange"><div class="kpi-label" data-tip="Pages Bing AI cites as a source but ChatGPT never fetched in this period.">Pages: Bing cites only</div><div class="kpi-value" id="mkpi-bing-only">—</div></div>
+            <div class="kpi kpi-red"><div class="kpi-label" data-tip="Pages ChatGPT fetched but Bing AI does not cite as a source.">Pages: ChatGPT fetches only</div><div class="kpi-value" id="mkpi-log-only">—</div></div>
           </div>
           <div id="merge-insight" class="card" style="margin-bottom:18px;border-left:3px solid var(--petrol);background:var(--mint)">
-            <h3 style="font-family:var(--font-hand);font-size:1.1rem;color:var(--petrol)">Engine Divergence: Copilot vs. ChatGPT</h3>
+            <h3 style="font-family:var(--font-hand);font-size:1.1rem;color:var(--petrol)">Bing AI (Copilot) and ChatGPT compared</h3>
             <div id="merge-insight-text" style="font-size:0.8rem;line-height:1.7;color:var(--ink-light)"></div>
           </div>
           <div class="grid-2" style="margin-bottom:18px">
-            <div class="card"><h3>Top Pages by Engine <span style="font-family:var(--font-body);font-size:0.65rem;color:var(--ink-muted);font-weight:500">(Bing = Copilot Citations, Logs = ChatGPT-User Hits)</span></h3><canvas id="chart-merge-compare" style="max-height:340px"></canvas></div>
-            <div class="card"><h3>Grounding Queries (Bing)</h3><canvas id="chart-merge-queries" style="max-height:340px"></canvas></div>
+            <div class="card"><h3>Top pages <span style="font-family:var(--font-body);font-size:0.65rem;color:var(--ink-muted);font-weight:500">(blue = citations in Bing AI, green = ChatGPT fetches from logs)</span></h3><canvas id="chart-merge-compare" style="max-height:340px"></canvas></div>
+            <div class="card"><h3 data-tip="Search queries for which Bing AI used your pages as a source. From the Bing export AISearchQueriesReport.csv.">Queries behind the Bing citations</h3><canvas id="chart-merge-queries" style="max-height:340px"></canvas></div>
           </div>
           <div class="card">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
               <h3 style="margin-bottom:0">URL-Level Merge</h3>
               <select id="merge-sort" class="filter-input" style="width:auto" onchange="renderMergeTable()">
-                <option value="bing">Sort: Bing Citations ↓</option>
-                <option value="log">Sort: Log Hits ↓</option>
-                <option value="gap">Sort: Visibility Gap ↓</option>
+                <option value="bing">Sort: Bing citations ↓</option>
+                <option value="log">Sort: ChatGPT fetches ↓</option>
+                <option value="gap">Sort: Bing often, ChatGPT never ↓</option>
               </select>
               <select id="merge-filter" class="filter-input" style="width:auto" onchange="renderMergeTable()">
                 <option value="all">All URLs</option>
-                <option value="both">In Both Sources</option>
-                <option value="bing-only">Bing Only (no log traffic)</option>
-                <option value="log-only">Logs Only (not in Bing)</option>
+                <option value="both">Bing cites + ChatGPT fetches</option>
+                <option value="bing-only">Bing cites only</option>
+                <option value="log-only">ChatGPT fetches only</option>
               </select>
               <input type="text" id="merge-url-search" class="filter-input" style="width:180px" placeholder="Filter URLs..." oninput="renderMergeTable()">
               <button class="export-btn" onclick="exportMergeCSV()">
@@ -518,13 +526,14 @@ canvas { max-height:260px; }
               <thead><tr>
                 <th>#</th>
                 <th>URL</th>
-                <th style="text-align:right">Bing Citations</th>
-                <th style="text-align:right">Log Hits</th>
-                <th>Signal</th>
+                <th style="text-align:right" data-tip="How often Bing AI cited the page as a source">Bing citations</th>
+                <th style="text-align:right" data-tip="Fetches by ChatGPT-User and OAI-SearchBot in your server logs">ChatGPT fetches</th>
+                <th>Result</th>
               </tr></thead>
               <tbody id="merge-tbody"></tbody>
             </table>
             <div class="pagination" id="merge-pagination"></div>
+            <div class="signal-legend"><span class="signal-badge both">Bing cites + ChatGPT fetches</span> Bing AI cites the page, ChatGPT fetched it<br><span class="signal-badge bing-only">Bing cites only</span> Bing AI cites the page, ChatGPT never fetched it<br><span class="signal-badge gap">Bing often, ChatGPT never</span> more than 20 Bing citations but not a single ChatGPT fetch: check whether OAI-SearchBot can reach the page<br><span class="signal-badge log-only">ChatGPT fetches only</span> ChatGPT fetches the page, Bing AI does not cite it<br><em>Bing AI = Microsoft Copilot and AI answers in Bing search. ChatGPT fetches = ChatGPT-User and OAI-SearchBot in your server logs.</em></div>
           </div>
         </div>
       </div>
@@ -961,6 +970,13 @@ function init() {
   document.getElementById('app').style.display = 'block';
 }
 
+const SIGNAL_TIPS = {"both": "Bing AI (Microsoft Copilot and AI answers in Bing search) cites the page as a source, and ChatGPT fetched it.", "bing-only": "Bing AI cites the page as a source, but ChatGPT never fetched it in this period.", "gap": "More than 20 citations in Bing AI but not a single ChatGPT fetch. Check: is OAI-SearchBot allowed and able to fetch the page (robots.txt, firewall, status code)?", "log-only": "ChatGPT fetched the page, but Bing AI does not cite it as a source."};
+const GROUP_LABELS = {"AI Bots": ["AI bots", "All bots from AI companies: search index, training and fetches for user questions."], "AI Training": ["AI training", "Crawlers collecting text to train AI models, e.g. GPTBot, ClaudeBot, CCBot."], "Search": ["Search engines", "Classic search engine crawlers, e.g. Googlebot, Bingbot, Applebot."], "SEO Tools": ["SEO tools", "Crawlers of SEO tools, e.g. Ahrefs, Semrush, Sistrix."], "Ads & Social": ["Ads & social", "Ad reviewers and link previews, e.g. Google Ads Bot, OAI-AdsBot, Facebook, LinkedIn."], "Browsers": ["Browsers", "Regular browsers, mostly real visitors. Some bots disguise themselves as browsers."], "Other": ["Other", "Unassigned bots and requests without a user agent."]};
+const STATUS_TIPS = {"2xx": "2xx: delivered successfully (e.g. 200)", "3xx": "3xx: redirect (e.g. 301, 304)", "4xx": "4xx: request failed, e.g. 404 not found, 403 forbidden", "5xx": "5xx: server error, e.g. 500, 503"};
+const COMPANY_TIP = "All bots from {c}: {list}";
+const tipEl = document.createElement('div'); tipEl.id = 'tip'; document.body.appendChild(tipEl);
+document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) { tipEl.style.display = 'none'; return; } tipEl.textContent = t.dataset.tip; tipEl.style.display = 'block'; const r = t.getBoundingClientRect(); let x = r.left, y = r.bottom + 6; const w = tipEl.offsetWidth, h = tipEl.offsetHeight; if (x + w > innerWidth - 8) x = innerWidth - w - 8; if (y + h > innerHeight - 8) y = r.top - h - 6; tipEl.style.left = Math.max(8, x) + 'px'; tipEl.style.top = y + 'px'; });
+document.addEventListener('scroll', () => { tipEl.style.display = 'none'; }, true);
 // ── Filter UI ──
 function buildFilterUI() {
   const gc = document.getElementById('chips-group');
@@ -969,7 +985,7 @@ function buildFilterUI() {
   Object.keys(BOT_GROUPS).forEach(g => {
     [gc, ugc].forEach(parent => {
       const btn = document.createElement('button');
-      btn.className = 'chip'; btn.textContent = g; btn.dataset.val = g;
+      btn.className = 'chip'; btn.textContent = (GROUP_LABELS[g] || [g])[0]; btn.dataset.val = g; if (GROUP_LABELS[g]) btn.dataset.tip = GROUP_LABELS[g][1];
       btn.onclick = () => toggleGroup(g);
       parent.appendChild(btn);
     });
@@ -980,7 +996,7 @@ function buildFilterUI() {
   Object.keys(BOT_COMPANIES).forEach(c => {
     [cc, ucc].forEach(parent => {
       const btn = document.createElement('button');
-      btn.className = 'chip'; btn.textContent = c; btn.dataset.val = c;
+      btn.className = 'chip'; btn.textContent = c; btn.dataset.val = c; btn.dataset.tip = COMPANY_TIP.replace('{c}', c).replace('{list}', BOT_COMPANIES[c].map(b => b.split(' | ')[0]).join(', '));
       btn.onclick = () => toggleCompany(c);
       parent.appendChild(btn);
     });
@@ -992,7 +1008,7 @@ function buildFilterUI() {
   Object.keys(STATUS_GROUPS).forEach(s => {
     [sc, usc].forEach(parent => {
       const btn = document.createElement('button');
-      btn.className = 'chip'; btn.textContent = s; btn.dataset.val = s;
+      btn.className = 'chip'; btn.textContent = s; btn.dataset.val = s; btn.dataset.tip = STATUS_TIPS[s] || s;
       btn.onclick = () => toggleStatus(s, sClasses[s]);
       parent.appendChild(btn);
     });
@@ -1164,7 +1180,7 @@ function applyFilters() {
     info.style.display = 'block';
     const pct = total > 0 ? (filtered/total*100).toFixed(1) : 0;
     const parts = [];
-    if (activeGroups.size > 0) parts.push('Group: ' + [...activeGroups].join(', '));
+    if (activeGroups.size > 0) parts.push('Group: ' + [...activeGroups].map(g => (GROUP_LABELS[g] || [g])[0]).join(', '));
     if (activeCompanies.size > 0) parts.push('Company: ' + [...activeCompanies].join(', '));
     if (document.getElementById('single-bot-filter').value) parts.push('Bot: ' + document.getElementById('single-bot-filter').value);
     if (activeStatuses.size > 0) parts.push('Status: ' + [...activeStatuses].join(', '));
@@ -1185,7 +1201,7 @@ function applyFilters() {
 function updateUrlActiveFilters() {
   const info = document.getElementById('url-active-filters');
   const parts = [];
-  if (activeGroups.size > 0) parts.push('Group: ' + [...activeGroups].join(', '));
+  if (activeGroups.size > 0) parts.push('Group: ' + [...activeGroups].map(g => (GROUP_LABELS[g] || [g])[0]).join(', '));
   if (activeCompanies.size > 0) parts.push('Company: ' + [...activeCompanies].join(', '));
   if (activeStatuses.size > 0) parts.push('Status: ' + [...activeStatuses].join(', '));
   const gUrl = document.getElementById('global-url-filter').value;
@@ -1534,7 +1550,7 @@ function buildMergeInsights(totalBingCit, totalLogHits, bothCount, bingOnly, log
     const topBingPct = (topBing[0].bing / totalBingCit * 100).toFixed(0);
     const isBlog = topBing[0].url.includes('/blog/');
     const isShop = topBing[0].url.includes('/shop/');
-    insights.push('<strong>Copilot Focus:</strong> <code>' + topBing[0].url + '</code> has ' + topBing[0].bing.toLocaleString('en') + ' citations (' + topBingPct + '% of all Bing citations). ' +
+    insights.push('<strong>Most cited page in Bing AI:</strong> <code>' + topBing[0].url + '</code> has ' + topBing[0].bing.toLocaleString('en') + ' citations (' + topBingPct + '% of all Bing citations). ' +
       (isBlog ? 'Copilot primarily uses blog/guide content as grounding source.' : isShop ? 'Copilot primarily accesses shop pages.' : 'Copilot concentrates heavily on this page.'));
   }
 
@@ -1547,21 +1563,21 @@ function buildMergeInsights(totalBingCit, totalLogHits, bothCount, bingOnly, log
       else chatgptTypes['Homepage/Info'] = (chatgptTypes['Homepage/Info']||0) + r.log;
     });
     const topType = Object.entries(chatgptTypes).sort((a,b) => b[1]-a[1])[0];
-    insights.push('<strong>ChatGPT Focus:</strong> Most ChatGPT-User hits go to ' + topType[0] + ' pages. Top URL: <code>' + topLog[0].url + '</code> (' + topLog[0].log.toLocaleString('en') + ' hits).');
+    insights.push('<strong>Most fetched by ChatGPT:</strong> Most ChatGPT fetches go to ' + topType[0] + ' pages. Top URL: <code>' + topLog[0].url + '</code> (' + topLog[0].log.toLocaleString('en') + ' hits).');
   }
 
   // Engine divergence
   if (topBing.length > 0 && topLog.length > 0 && topBing[0].url !== topLog[0].url) {
-    insights.push('<strong>Engine Divergence:</strong> Copilot and ChatGPT use different pages as primary source. This shows: optimizing for one engine alone is not enough.');
+    insights.push('<strong>Difference:</strong> Bing AI and ChatGPT do not use the same page most often. Optimizing for one AI alone misses the other.');
   }
 
   // Overlap
-  insights.push('<strong>Overlap:</strong> ' + bothCount + ' of ' + totalPages + ' pages are used by both engines. ' + bingOnly + ' only by Copilot, ' + logOnly + ' only by ChatGPT.');
+  insights.push('<strong>Overlap:</strong> Of ' + totalPages + ' pages, ' + bothCount + ' are cited by Bing AI and fetched by ChatGPT. ' + bingOnly + ' are cited by Bing AI only, ' + logOnly + ' are fetched by ChatGPT only.');
 
   // Visibility gap: high bing but zero log
   const topGap = mergedData.filter(r => r.bing > 20 && r.log === 0).sort((a,b) => b.bing - a.bing)[0];
   if (topGap) {
-    insights.push('<strong>Visibility Gap:</strong> <code>' + topGap.url + '</code> has ' + topGap.bing.toLocaleString('en') + ' Bing citations but zero ChatGPT traffic. Copilot cites it, ChatGPT ignores it.');
+    insights.push('<strong>Bing often, ChatGPT never:</strong> <code>' + topGap.url + '</code> has ' + topGap.bing.toLocaleString('en') + ' citations in Bing AI, but ChatGPT never fetched it in this period. Check whether OAI-SearchBot is allowed and able to reach the page.');
   }
 
   // Query theme
@@ -1569,7 +1585,7 @@ function buildMergeInsights(totalBingCit, totalLogHits, bothCount, bingOnly, log
     const topQ = bingQueries[0];
     const totalQC = bingQueries.reduce((s,r) => s + r.citations, 0);
     const topPct = (topQ.citations / totalQC * 100).toFixed(0);
-    insights.push('<strong>Topic Concentration (Bing):</strong> The top grounding query "' + topQ.query + '" accounts for ' + topPct + '% of all query citations. ' + (topPct > 20 ? 'Bing sees this site strongly for this single topic.' : ''));
+    insights.push('<strong>Top query (Bing):</strong> The top query "' + topQ.query + '" accounts for ' + topPct + '% of all query citations. ' + (topPct > 20 ? 'Bing sees this site strongly for this single topic.' : ''));
   }
 
   document.getElementById('merge-insight-text').innerHTML = insights.map(i => '<p style="margin-bottom:8px">' + i + '</p>').join('');
@@ -1586,8 +1602,8 @@ function buildMergeCompareChart() {
     data: {
       labels: labels,
       datasets: [
-        { label: 'Bing Citations', data: scored.map(r => r.bing), backgroundColor: 'rgba(59,130,246,0.7)', borderRadius: 4 },
-        { label: 'ChatGPT Log Hits', data: scored.map(r => r.log), backgroundColor: 'rgba(26,107,90,0.7)', borderRadius: 4 }
+        { label: 'Citations in Bing AI', data: scored.map(r => r.bing), backgroundColor: 'rgba(59,130,246,0.7)', borderRadius: 4 },
+        { label: 'ChatGPT fetches (logs)', data: scored.map(r => r.log), backgroundColor: 'rgba(26,107,90,0.7)', borderRadius: 4 }
       ]
     },
     options: {
@@ -1647,10 +1663,10 @@ function renderMergeTable() {
   document.getElementById('merge-tbody').innerHTML = page.map((r, i) => {
     const bingPct = (r.bing / maxBing * 100).toFixed(1);
     const signalLabels = {
-      'both': '<span class="signal-badge both">Both Engines</span>',
-      'bing-only': '<span class="signal-badge bing-only">Bing/Copilot Only</span>',
-      'log-only': '<span class="signal-badge log-only">ChatGPT Only</span>',
-      'gap': '<span class="signal-badge gap">Visibility Gap</span>'
+      'both': '<span class="signal-badge both" data-tip="' + SIGNAL_TIPS.both + '">Bing cites + ChatGPT fetches</span>',
+      'bing-only': '<span class="signal-badge bing-only" data-tip="' + SIGNAL_TIPS['bing-only'] + '">Bing cites only</span>',
+      'log-only': '<span class="signal-badge log-only" data-tip="' + SIGNAL_TIPS['log-only'] + '">ChatGPT fetches only</span>',
+      'gap': '<span class="signal-badge gap" data-tip="' + SIGNAL_TIPS.gap + '">Bing often, ChatGPT never</span>'
     };
     return '<tr>' +
       '<td style="color:var(--ink-muted);font-size:0.65rem">' + (mergePage*pageSize+i+1) + '</td>' +
