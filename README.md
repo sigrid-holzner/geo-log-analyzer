@@ -37,12 +37,24 @@ No dependencies. No npm install. Both files run standalone.
 ### Step 1: Analyze logs
 
 ```bash
-node analyze-logs.mjs /path/to/your/logfiles/
+node analyze-logs.mjs /path/to/your/logfiles/ [output-folder] [max-url-rows]
 ```
 
-The script processes .gz and .log files, handles large volumes via streaming (no memory issues), and outputs:
-- `log-stats.csv` — aggregated: date, hour, bot type, status code, count
+The script reads daily log files named `YYYYMMDD-access.log` or `YYYYMMDD-access.log.gz`, streams them (a full year of 130+ million lines works), and writes:
+- `log-stats.csv` — complete: date, hour, bot type, status code, count
 - `log-urls.csv` — per URL: url, bot type, status code, count
+- `lauf.txt` — run summary: lines read, rows kept per bot
+
+Output goes to the current folder unless you pass an output folder. A full year (130+ million lines) needs about 2 GB of RAM; the script raises Node's memory limit by itself.
+
+**Why log-urls.csv is capped:** a year of logs produces several million URL rows, which crashes the browser when loaded into the dashboard. By default the file is capped at 150,000 rows (about 15 MB, loads in about 3 seconds):
+- AI fetches triggered by a person (ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, DuckAssistBot, Meta-ExternalFetcher, Gemini-Deep-Research, Claude App) are always complete.
+- Every other bot gets an equal share of the remaining rows, its most-hit URLs first, so every bot shows up in the URL tab.
+- `lauf.txt` lists per bot how many rows and hits are included.
+
+The overview, timeline and bot charts use `log-stats.csv` and always show all requests. Raise the cap with the third argument if your browser has room; above about 250,000 rows the tab uses more than 1.5 GB of memory.
+
+If the same day exists twice (`.log` next to `.log.gz`), it is counted once.
 
 ### Step 2: Open the dashboard
 
@@ -61,16 +73,16 @@ The merge view shows URL-level comparison with signal badges: "Beide Engines" (b
 
 ## Bot detection
 
-The analyzer identifies 30+ bot types across these categories:
+The analyzer identifies 50+ bot types across these categories:
 
 | Category | Bots |
 |---|---|
-| AI Bots | ChatGPT-User, GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Gemini, CohereBot, MetaBot |
+| AI Bots | ChatGPT-User, OAI-SearchBot, GPTBot, Claude-User, Claude-SearchBot, ClaudeBot, Perplexity-User, PerplexityBot, Gemini-Deep-Research, Google-CloudVertexBot, GoogleOther, Meta-ExternalAgent, Meta-ExternalFetcher, Meta-WebIndexer, MistralAI-User, DeepSeekBot, Kimi-SearchBot, ExaSearchBot, DuckAssistBot, YouBot, CCBot, CohereBot |
 | Search Engines | Googlebot, Bingbot, Applebot, Amazonbot, Baiduspider, YandexBot, DuckDuckBot |
 | SEO Tools | AhrefsBot, SemrushBot, MajesticBot, MozBot, SistrixBot, Screaming Frog, and more |
 | Browsers | Chrome, Firefox, Safari, Edge, Opera |
 
-ChatGPT-User is the most relevant for GEO analysis: it represents real-time fetches when a human asks ChatGPT a question and the model retrieves a page to answer it.
+ChatGPT-User is the most relevant for GEO analysis: it represents real-time fetches when a human asks ChatGPT a question and the model retrieves a page to answer it. Claude-User, Perplexity-User and MistralAI-User work the same way for their assistants.
 
 ## Noise filtering
 

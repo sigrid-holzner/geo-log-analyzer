@@ -319,7 +319,7 @@ canvas { max-height:260px; }
   <h2>CSV-Dateien hier ablegen</h2>
   <p>
     Erst Script ausführen:<br>
-    <code style="color:var(--petrol);font-weight:600">node analyze-logs.mjs ~/Downloads/logfiles/</code><br><br>
+    <code style="color:var(--petrol);font-weight:600">node analyze-logs.mjs /path/to/logs/</code><br><br>
     Dann <strong>log-stats.csv</strong> + <strong>log-urls.csv</strong> reinziehen (beide gleichzeitig)
   </p>
 </div>
@@ -544,11 +544,16 @@ const BOT_COLORS = {
   'Google Ads Bot':'#34a853','Meta Ads Bot':'#0668e1','Facebook Bot':'#1877f2','Twitter Bot':'#1da1f2','LinkedIn Bot':'#0077b5',
   'Chrome Browser':'#1a73e8','Firefox Browser':'#ff7139','Safari Browser':'#006cff',
   'Edge Browser':'#0078d7','Opera Browser':'#ff1b2d','Other Bot':'#78909c','Other':'#9e9e9e','Unknown':'#999',
+  'Claude-User | Anthropic':'#d97757','Claude-SearchBot | Anthropic':'#e8b48a','Claude App | Anthropic':'#8a5a3b',
+  'Perplexity-User':'#a5b4fc','Meta-ExternalFetcher | Meta':'#60a5fa','Meta-WebIndexer | Meta':'#1e40af',
+  'MistralAI-User | Mistral':'#fa520f','DeepSeekBot':'#4d6bfe','Kimi-SearchBot | Moonshot':'#111827','ExaSearchBot | Exa':'#7c3aed',
+  'DuckAssistBot | DuckDuckGo':'#f59e0b','YouBot | You.com':'#9333ea','CCBot | Common Crawl':'#64748b',
+  'Google-CloudVertexBot | Google':'#669df6','GoogleOther | Google':'#aecbfa',
 };
 
 const BOT_GROUPS = {
-  'AI Bots': ['ChatGPT-User | OpenAI','ClaudeBot | Anthropic','CohereBot','Gemini-Deep-Research | Google','GPTBot | OpenAI','MetaBot','OAI-SearchBot | OpenAI','PerplexityBot'],
-  'AI Training': ['Google-Extended | Google','GPTBot | OpenAI'],
+  'AI Bots': ['ChatGPT-User | OpenAI','OAI-SearchBot | OpenAI','GPTBot | OpenAI','Claude-User | Anthropic','Claude-SearchBot | Anthropic','ClaudeBot | Anthropic','Claude App | Anthropic','Perplexity-User','PerplexityBot','Gemini-Deep-Research | Google','Google-CloudVertexBot | Google','GoogleOther | Google','MetaBot','Meta-ExternalFetcher | Meta','Meta-WebIndexer | Meta','MistralAI-User | Mistral','DeepSeekBot','Kimi-SearchBot | Moonshot','ExaSearchBot | Exa','DuckAssistBot | DuckDuckGo','YouBot | You.com','CCBot | Common Crawl','CohereBot'],
+  'AI Training': ['CCBot | Common Crawl','ClaudeBot | Anthropic','Google-Extended | Google','GPTBot | OpenAI','MetaBot'],
   'Search': ['Amazonbot','Applebot','Baiduspider','Bingbot','ByteSpider | TikTok','DuckDuckBot','Googlebot','PetalBot | Huawei','TikTokSpider | TikTok','YandexBot'],
   'SEO Tools': ['AhrefsBot','BabbarBot','DataForSeoBot','MajesticBot','MozBot','Screaming Frog','SE Ranking Bot','SemrushBot','SerpstatBot','SistrixBot'],
   'Ads & Social': ['Facebook Bot','Google Ads Bot','LinkedIn Bot','Meta Ads Bot','Twitter Bot'],
@@ -558,10 +563,16 @@ const BOT_GROUPS = {
 
 const BOT_COMPANIES = {
   'OpenAI': ['ChatGPT-User | OpenAI','GPTBot | OpenAI','OAI-SearchBot | OpenAI'],
-  'Google': ['Gemini-Deep-Research | Google','Google Ads Bot','Google-Extended | Google','Googlebot'],
-  'Anthropic': ['ClaudeBot | Anthropic'],
-  'Meta': ['Facebook Bot','Meta Ads Bot','MetaBot'],
-  'Perplexity': ['PerplexityBot'],
+  'Google': ['Gemini-Deep-Research | Google','Google Ads Bot','Google-CloudVertexBot | Google','Google-Extended | Google','GoogleOther | Google','Googlebot'],
+  'Anthropic': ['Claude App | Anthropic','Claude-SearchBot | Anthropic','Claude-User | Anthropic','ClaudeBot | Anthropic'],
+  'Meta': ['Facebook Bot','Meta Ads Bot','Meta-ExternalFetcher | Meta','Meta-WebIndexer | Meta','MetaBot'],
+  'Perplexity': ['Perplexity-User','PerplexityBot'],
+  'Mistral': ['MistralAI-User | Mistral'],
+  'DeepSeek': ['DeepSeekBot'],
+  'Moonshot': ['Kimi-SearchBot | Moonshot'],
+  'Exa': ['ExaSearchBot | Exa'],
+  'DuckDuckGo': ['DuckAssistBot | DuckDuckGo','DuckDuckBot'],
+  'Common Crawl': ['CCBot | Common Crawl'],
   'Microsoft': ['Bingbot','Edge Browser'],
   'Apple': ['Applebot','Safari Browser'],
   'TikTok': ['ByteSpider | TikTok','TikTokSpider | TikTok'],
@@ -577,7 +588,7 @@ const STATUS_COLORS = {
   '400':'#c4956a','401':'#c4956a','403':'#d4a574','404':'#b44333','429':'#922b1f','499':'#6e1d14',
   '500':'#b44333','502':'#922b1f','503':'#6e1d14',
 };
-const AI_BOTS = ['ChatGPT-User | OpenAI','ClaudeBot | Anthropic','CohereBot','Gemini-Deep-Research | Google','GPTBot | OpenAI','MetaBot','OAI-SearchBot | OpenAI','PerplexityBot'];
+const AI_BOTS = ['ChatGPT-User | OpenAI','OAI-SearchBot | OpenAI','GPTBot | OpenAI','Claude-User | Anthropic','Claude-SearchBot | Anthropic','ClaudeBot | Anthropic','Claude App | Anthropic','Perplexity-User','PerplexityBot','Gemini-Deep-Research | Google','Google-CloudVertexBot | Google','GoogleOther | Google','MetaBot','Meta-ExternalFetcher | Meta','Meta-WebIndexer | Meta','MistralAI-User | Mistral','DeepSeekBot','Kimi-SearchBot | Moonshot','ExaSearchBot | Exa','DuckAssistBot | DuckDuckGo','YouBot | You.com','CCBot | Common Crawl','CohereBot'];
 
 let statsData = [], urlData = [], charts = {}, urlPage = 0;
 let activeGroups = new Set(), activeCompanies = new Set(), activeStatuses = new Set();

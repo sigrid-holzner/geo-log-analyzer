@@ -1,17 +1,35 @@
 #!/usr/bin/env node
-// Log Analyzer — Node.js | Streaming Edition (kein OOM)
-// Aufruf: node analyze-logs.mjs /pfad/zu/logs/
-// Output: log-stats.csv + log-urls.csv
+// GEO Log Analyzer | builds log-stats.csv + log-urls.csv for log-visualizer-de.html / -en.html
+// Usage: node analyze-logs.mjs <log-folder> [output-folder] [max-url-rows]
+//
+// - Reads daily files named YYYYMMDD-access.log or YYYYMMDD-access.log.gz.
+//   If a day exists twice (.log and .log.gz), it is counted once.
+// - log-stats.csv is complete (date, hour, bot, status).
+// - log-urls.csv is capped (default 150,000 rows) so the dashboard loads without crashing the browser.
+//   AI fetches triggered by a person (ChatGPT-User, Claude-User, Perplexity-User, ...) are always complete.
+//   Every other bot gets an equal share of the remaining rows, its most-hit URLs first.
+// - Raises Node's memory limit by itself (half of the machine's RAM, at least 4 GB).
 
-import { createReadStream, createWriteStream, readdirSync, statSync, unlinkSync, existsSync } from 'fs';
+import { createReadStream, createWriteStream, readdirSync, statSync, mkdirSync, writeFileSync } from 'fs';
 import { createGunzip } from 'zlib';
 import { createInterface } from 'readline';
-import { join, extname } from 'path';
-import { execSync } from 'child_process';
-import { performance } from 'perf_hooks';
+import { join } from 'path';
+import { spawnSync } from 'child_process';
+import { totalmem } from 'os';
 
-const LOG_DIR = process.argv[2] || '.';
-const BATCH_SIZE = 10;
+if (!process.execArgv.some(a => a.startsWith('--max-old-space-size'))) {
+  const mb = Math.max(4096, Math.floor(totalmem() / 1024 / 1024 / 2));
+  const r = spawnSync(process.execPath, ['--max-old-space-size=' + mb, ...process.argv.slice(1)], { stdio: 'inherit' });
+  process.exit(r.status ?? 1);
+}
+
+const LOG_DIR = process.argv[2];
+const OUT_DIR = process.argv[3] || '.';
+const MAX_URL_ROWS = parseInt(process.argv[4] || '150000', 10);
+if (!LOG_DIR) {
+  console.error('Aufruf: node analyze-logs.mjs <log-ordner> [ausgabe-ordner] [max-url-zeilen]');
+  process.exit(1);
+}
 
 const categorizeUA = (ua) => {
   if (!ua || ua === '-') return 'Unknown';
@@ -19,23 +37,45 @@ const categorizeUA = (ua) => {
   if (u.includes('oai-searchbot')) return 'OAI-SearchBot | OpenAI';
   if (u.includes('chatgpt-user')) return 'ChatGPT-User | OpenAI';
   if (u.includes('gptbot') || u.includes('chatgpt')) return 'GPTBot | OpenAI';
+  if (u.includes('claude-user')) return 'Claude-User | Anthropic';
+  if (u.includes('claude-searchbot')) return 'Claude-SearchBot | Anthropic';
+  if (u.includes('claudebot')) return 'ClaudeBot | Anthropic';
+  if (/claude\/\d/.test(u)) return 'Claude App | Anthropic';
   if (u.includes('anthropic') || u.includes('claude')) return 'ClaudeBot | Anthropic';
+  if (u.includes('perplexity-user')) return 'Perplexity-User';
   if (u.includes('perplexity')) return 'PerplexityBot';
+  if (u.includes('mistralai-user')) return 'MistralAI-User | Mistral';
+  if (u.includes('deepseekbot')) return 'DeepSeekBot';
+  if (u.includes('kimi-searchbot')) return 'Kimi-SearchBot | Moonshot';
+  if (u.includes('exasearchbot') || u.includes('crawler.exa.ai')) return 'ExaSearchBot | Exa';
+  if (u.includes('duckassistbot')) return 'DuckAssistBot | DuckDuckGo';
+  if (u.includes('youbot')) return 'YouBot | You.com';
+  if (u.includes('ccbot')) return 'CCBot | Common Crawl';
   if (u.includes('cohere')) return 'CohereBot';
+  if (u.includes('gemini-deep-research')) return 'Gemini-Deep-Research | Google';
+  if (u.includes('google-cloudvertexbot')) return 'Google-CloudVertexBot | Google';
+  if (u.includes('googleother')) return 'GoogleOther | Google';
   if (u.includes('meta-externalagent')) return 'MetaBot';
+  if (u.includes('meta-externalfetcher')) return 'Meta-ExternalFetcher | Meta';
+  if (u.includes('meta-webindexer')) return 'Meta-WebIndexer | Meta';
+  if (u.includes('meta-externalads')) return 'Meta Ads Bot';
   if (u.includes('googlebot')) return 'Googlebot';
   if (u.includes('bingbot')) return 'Bingbot';
   if (u.includes('applebot')) return 'Applebot';
   if (u.includes('amazonbot')) return 'Amazonbot';
+  if (u.includes('baiduspider')) return 'Baiduspider';
   if (u.includes('petalbot')) return 'PetalBot | Huawei';
   if (u.includes('yandex')) return 'YandexBot';
   if (u.includes('duckduckbot')) return 'DuckDuckBot';
   if (u.includes('bytespider')) return 'ByteSpider | TikTok';
+  if (u.includes('tiktokspider')) return 'TikTokSpider | TikTok';
   if (u.includes('ahrefsbot')) return 'AhrefsBot';
   if (u.includes('semrushbot')) return 'SemrushBot';
   if (u.includes('mj12bot')) return 'MajesticBot';
   if (u.includes('dotbot') || u.includes('moz.com')) return 'MozBot';
   if (u.includes('blexbot') || u.includes('seranking')) return 'SE Ranking Bot';
+  if (u.includes('serpstatbot')) return 'SerpstatBot';
+  if (u.includes('dataforseobot')) return 'DataForSeoBot';
   if (u.includes('barkrowler') || u.includes('babbar')) return 'BabbarBot';
   if (u.includes('sistrix')) return 'SistrixBot';
   if (u.includes('screaming frog')) return 'Screaming Frog';
@@ -52,142 +92,153 @@ const categorizeUA = (ua) => {
   return 'Other';
 };
 
+// Bots, deren URLs in log-urls.csv landen (wie analyze-logs.mjs)
 const URL_BOTS = new Set([
   'GPTBot | OpenAI', 'OAI-SearchBot | OpenAI', 'ChatGPT-User | OpenAI',
-  'ClaudeBot | Anthropic', 'PerplexityBot', 'CohereBot', 'MetaBot',
-  'Googlebot', 'Bingbot', 'YandexBot', 'DuckDuckBot',
+  'ClaudeBot | Anthropic', 'Claude-User | Anthropic', 'Claude-SearchBot | Anthropic', 'Claude App | Anthropic',
+  'PerplexityBot', 'Perplexity-User', 'CohereBot', 'MetaBot',
+  'Meta-ExternalFetcher | Meta', 'Meta-WebIndexer | Meta',
+  'MistralAI-User | Mistral', 'DeepSeekBot', 'Kimi-SearchBot | Moonshot', 'ExaSearchBot | Exa',
+  'DuckAssistBot | DuckDuckGo', 'YouBot | You.com', 'CCBot | Common Crawl',
+  'Gemini-Deep-Research | Google', 'Google-CloudVertexBot | Google', 'GoogleOther | Google',
+  'Googlebot', 'Bingbot', 'Applebot', 'Amazonbot', 'Baiduspider', 'YandexBot', 'DuckDuckBot',
   'AhrefsBot', 'SemrushBot', 'Other Bot',
 ]);
 
 const MONTHS = { Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11 };
-const REGEX = /^(\S+)\s+\S+\s+\S+\s+\[([^\]]+)\]\s+"([^"]+)"\s+(\d+)\s+(?:\d+|-)\s+"[^"]*"\s+"([^"]*)"/;
+const REGEX = /^(\S+)\s+\S+\s+\S+\s+\[([^\]]+)\]\s+"([^"]*)"\s+(\d+)\s+(?:\d+|-)\s+"[^"]*"\s+"([^"]*)"/;
 
-const processFile = (filePath, urlMap, statsMap) => new Promise((resolve, reject) => {
-  const isGz = extname(filePath) === '.gz';
+// Tagesdateien einsammeln, Doppel (.log neben .log.gz) nur einmal
+const byDay = new Map();
+for (const f of readdirSync(LOG_DIR)) {
+  const m = f.match(/^(\d{8})-access\.log(\.gz)?$/);
+  if (!m) continue;
+  const p = join(LOG_DIR, f);
+  if (!statSync(p).isFile()) continue;
+  const prev = byDay.get(m[1]);
+  if (!prev || (m[2] && !prev.endsWith('.gz'))) byDay.set(m[1], p);
+}
+const files = [...byDay.keys()].sort().map(d => byDay.get(d));
+if (files.length === 0) { console.error('Keine Tagesdateien gefunden in ' + LOG_DIR); process.exit(1); }
+
+// New keys are copied: a key built from parts of the log line would otherwise keep the whole line in memory
+// (a year of logs then needs 15+ GB instead of under 2 GB).
+const own = (s) => Buffer.from(s, 'utf8').toString('utf8');
+const statsMap = new Map();
+const urlMap = new Map();
+let total = 0, unparsed = 0;
+
+const processFile = (filePath) => new Promise((resolve, reject) => {
   const fileStream = createReadStream(filePath);
-  const stream = isGz ? fileStream.pipe(createGunzip()) : fileStream;
+  const stream = filePath.endsWith('.gz') ? fileStream.pipe(createGunzip()) : fileStream;
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
-  let count = 0;
+  let n = 0;
   rl.on('line', (line) => {
     if (line.length < 10) return;
     const m = line.match(REGEX);
-    if (!m) return;
+    if (!m) { unparsed++; return; }
     const [,, ts, req, status, ua] = m;
-    const url = (req.split(' ')[1] || '').split('?')[0];
-    const dm = ts.match(/(\d+)\/(\w+)\/(\d+):(\d+)/);
-    if (!dm) return;
-    const [, day, monthStr, year, hour] = dm;
-    const month = MONTHS[monthStr];
-    if (month === undefined) return;
-    const date = year + '-' + String(month + 1).padStart(2, '0') + '-' + day.padStart(2, '0');
+    const dm = ts.match(/^(\d+)\/(\w+)\/(\d+):(\d+)/);
+    if (!dm || MONTHS[dm[2]] === undefined) { unparsed++; return; }
+    const date = dm[3] + '-' + String(MONTHS[dm[2]] + 1).padStart(2, '0') + '-' + dm[1].padStart(2, '0');
     const botType = categorizeUA(ua);
-    const sk = date + '\x00' + hour + '\x00' + botType + '\x00' + status;
-    statsMap.set(sk, (statsMap.get(sk) || 0) + 1);
+    const sk = date + '\x00' + dm[4] + '\x00' + botType + '\x00' + status;
+    const sc = statsMap.get(sk);
+    if (sc) statsMap.set(sk, sc + 1); else statsMap.set(own(sk), 1);
     if (URL_BOTS.has(botType)) {
+      const url = (req.split(' ')[1] || '').split('?')[0];
       const uk = url + '\x00' + botType + '\x00' + status;
-      urlMap.set(uk, (urlMap.get(uk) || 0) + 1);
+      const uc = urlMap.get(uk);
+      if (uc) urlMap.set(uk, uc + 1); else urlMap.set(own(uk), 1);
     }
-    count++;
+    n++;
   });
-  rl.on('close', () => resolve(count));
+  rl.on('close', () => resolve(n));
   rl.on('error', reject);
+  stream.on('error', reject);
   fileStream.on('error', reject);
 });
 
-const flushUrlMap = (urlMap, writer) => {
-  for (const [k, v] of urlMap) {
-    const parts = k.split('\x00');
-    // url may contain \x00? No — only botType + status are appended. So parts[0..n-3] = url, last two = botType, status
-    const status = parts[parts.length - 1];
-    const botType = parts[parts.length - 2];
-    const url = parts.slice(0, parts.length - 2).join('\x00');
-    writer.write('"' + url.replace(/"/g, '""') + '","' + botType + '",' + status + ',' + v + '\n');
-  }
-  urlMap.clear();
-};
-
-const files = readdirSync(LOG_DIR)
-  .filter(f => f.endsWith('.gz') || f.endsWith('.log'))
-  .map(f => join(LOG_DIR, f))
-  .filter(f => statSync(f).isFile())
-  .sort();
-
-if (files.length === 0) {
-  console.error('Keine Log-Dateien gefunden in: ' + LOG_DIR);
-  process.exit(1);
-}
-
-console.log('Log Analyzer — Streaming Edition');
-console.log('Ordner: ' + LOG_DIR);
-console.log('Dateien: ' + files.length);
-console.log('---');
-
-const start = performance.now();
-const statsMap = new Map();
-const urlMap = new Map();
-let totalLines = 0;
-
-const rawUrlPath = '/tmp/log-urls-raw.csv';
-const urlWriter = createWriteStream(rawUrlPath);
+const log = [];
+const say = (s) => { console.log(s); log.push(s); };
+say('Log-Ordner: ' + LOG_DIR);
+say('Tagesdateien: ' + files.length + ' (' + files[0].split('/').pop() + ' bis ' + files[files.length - 1].split('/').pop() + ')');
 
 for (let i = 0; i < files.length; i++) {
   const name = files[i].split('/').pop();
-  process.stdout.write('[' + (i + 1) + '/' + files.length + '] ' + name + ' ... ');
   try {
-    const n = await processFile(files[i], urlMap, statsMap);
-    totalLines += n;
-    process.stdout.write(n.toLocaleString('de') + ' | urlMap: ' + urlMap.size.toLocaleString('de') + '\n');
+    const n = await processFile(files[i]);
+    total += n;
+    process.stdout.write('[' + (i + 1) + '/' + files.length + '] ' + name + ' ' + n + ' Zeilen\n');
   } catch (e) {
-    process.stdout.write('FEHLER: ' + e.message + '\n');
-  }
-  if ((i + 1) % BATCH_SIZE === 0 || i === files.length - 1) {
-    process.stdout.write('  → Flush ' + urlMap.size.toLocaleString('de') + ' URL-Einträge...\n');
-    flushUrlMap(urlMap, urlWriter);
+    say('FEHLER in ' + name + ': ' + e.message);
   }
 }
+say('Ausgewertete Zeilen: ' + total + ' | nicht lesbare Zeilen: ' + unparsed);
 
-await new Promise(r => urlWriter.end(r));
+mkdirSync(OUT_DIR, { recursive: true });
+const q = (s) => '"' + s.replace(/"/g, '""') + '"';
+const writeAll = (path, header, rows) => new Promise((resolve) => {
+  const w = createWriteStream(path);
+  w.write(header + '\n');
+  for (const r of rows) w.write(r + '\n');
+  w.end(resolve);
+});
 
-const elapsed = ((performance.now() - start) / 1000).toFixed(1);
-console.log('---');
-console.log('Gesamt: ' + totalLines.toLocaleString('de') + ' Zeilen in ' + elapsed + 's');
-console.log('---');
-
-console.log('Schreibe log-stats.csv...');
-const statsOut = createWriteStream('log-stats.csv');
-statsOut.write('date,hour,botType,status,count\n');
+// log-stats.csv vollstaendig
+const statsRows = [];
 for (const [k, v] of statsMap) {
   const [date, hour, botType, status] = k.split('\x00');
-  statsOut.write(date + ',' + hour + ',"' + botType + '",' + status + ',' + v + '\n');
+  statsRows.push(date + ',' + hour + ',' + q(botType) + ',' + status + ',' + v);
 }
-await new Promise(r => statsOut.end(r));
-console.log('log-stats.csv — fertig');
+statsRows.sort();
+await writeAll(join(OUT_DIR, 'log-stats.csv'), 'date,hour,botType,status,count', statsRows);
+say('log-stats.csv: ' + statsRows.length + ' Zeilen (vollstaendig)');
 
-console.log('Aggregiere URLs (sort + awk)...');
-try {
-  execSync(
-    'sort ' + rawUrlPath + ' | ' +
-    "awk -F',' 'BEGIN{OFS=\",\"} {" +
-    "  key=$1\",\"$2\",\"$3;" +
-    "  n=split($0,a,\",\"); c=a[n];" +
-    "  counts[key]+=c" +
-    "} END{for(k in counts) print k\",\"counts[k]}' | " +
-    'sort -t, -k4 -rn > /tmp/log-urls-sorted.csv && ' +
-    'echo "url,botType,status,count" > log-urls.csv && ' +
-    'cat /tmp/log-urls-sorted.csv >> log-urls.csv',
-    { stdio: 'inherit' }
-  );
-  if (existsSync(rawUrlPath)) unlinkSync(rawUrlPath);
-  if (existsSync('/tmp/log-urls-sorted.csv')) unlinkSync('/tmp/log-urls-sorted.csv');
-  console.log('log-urls.csv — fertig');
-} catch (e) {
-  console.error('Fehler beim Sortieren: ' + e.message);
+// log-urls.csv begrenzt
+const all = [];
+for (const [k, v] of urlMap) {
+  const i2 = k.lastIndexOf('\x00'), i1 = k.lastIndexOf('\x00', i2 - 1);
+  all.push({ url: k.slice(0, i1), bot: k.slice(i1 + 1, i2), status: k.slice(i2 + 1), count: v });
 }
-
-console.log('');
-console.log('Fertig. Dateien in: ' + process.cwd());
-console.log('  log-stats.csv');
-console.log('  log-urls.csv');
-console.log('');
-console.log('ChatGPT-User Top-URLs:');
-console.log('  grep "ChatGPT-User" log-urls.csv | head -30');
+all.sort((a, b) => b.count - a.count);
+// Jeder Bot bekommt einen gleichen Anteil an Zeilen (seine meistbesuchten URLs zuerst).
+// Braucht ein Bot weniger, geht der freie Platz an die anderen. So fehlt kein Bot im URL-Reiter.
+const perBot = new Map();
+for (const r of all) { if (!perBot.has(r.bot)) perBot.set(r.bot, []); perBot.get(r.bot).push(r); }
+// KI-Abrufe, die ein Mensch mit einer Frage ausloest: immer vollstaendig, vor allen anderen
+const USER_AI = ['ChatGPT-User | OpenAI', 'Claude-User | Anthropic', 'Perplexity-User', 'MistralAI-User | Mistral',
+  'DuckAssistBot | DuckDuckGo', 'Meta-ExternalFetcher | Meta', 'Gemini-Deep-Research | Google', 'Claude App | Anthropic'];
+const quota = new Map([...perBot.keys()].map(b => [b, 0]));
+let left = Math.min(MAX_URL_ROWS, all.length);
+for (const b of USER_AI) if (perBot.has(b)) { const n = Math.min(perBot.get(b).length, left); quota.set(b, n); left -= n; }
+let open = [...perBot.keys()].filter(b => quota.get(b) < perBot.get(b).length);
+while (left > 0 && open.length) {
+  const share = Math.max(1, Math.floor(left / open.length));
+  const next = [];
+  for (const b of open) {
+    if (left <= 0) break;
+    const add = Math.min(share, perBot.get(b).length - quota.get(b), left);
+    quota.set(b, quota.get(b) + add); left -= add;
+    if (quota.get(b) < perBot.get(b).length) next.push(b);
+  }
+  open = next;
+}
+const out = [];
+const botLines = [];
+for (const [b, rows] of perBot) {
+  const k = quota.get(b);
+  out.push(...rows.slice(0, k));
+  const hb = rows.reduce((s, r) => s + r.count, 0), hk = rows.slice(0, k).reduce((s, r) => s + r.count, 0);
+  botLines.push({ b, k, n: rows.length, hb, hk });
+}
+out.sort((a, b) => b.count - a.count);
+await writeAll(join(OUT_DIR, 'log-urls.csv'), 'url,botType,status,count',
+  out.map(r => q(r.url) + ',' + q(r.bot) + ',' + r.status + ',' + r.count));
+const hitsAll = all.reduce((s, r) => s + r.count, 0), hitsOut = out.reduce((s, r) => s + r.count, 0);
+say('log-urls.csv: ' + out.length + ' von ' + all.length + ' URL-Zeilen (Grenze ' + MAX_URL_ROWS + ')');
+say('  enthaltene Zugriffe: ' + hitsOut + ' von ' + hitsAll + ' (' + (hitsOut / hitsAll * 100).toFixed(1) + ' Prozent)');
+say('  je Bot: Zeilen drin / Zeilen gesamt | Zugriffe drin / Zugriffe gesamt');
+botLines.sort((a, b) => b.hb - a.hb).forEach(x => say('  ' + x.b + ': ' + x.k + ' / ' + x.n + ' | ' + x.hk + ' / ' + x.hb + (x.k === x.n ? ' (vollstaendig)' : '')));
+writeFileSync(join(OUT_DIR, 'lauf.txt'), log.join('\n') + '\n');
+say('Fertig: ' + OUT_DIR);
