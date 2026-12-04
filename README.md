@@ -46,7 +46,7 @@ Open `log-visualizer-de.html` (German) or `log-visualizer-en.html` (English) in 
 - Click **"Save as CSV"** afterwards to keep the result. Next time, drag in the two CSV files instead of the logs; that loads in seconds.
 
 **Why the URL table is capped:** a year of logs produces several million URL rows, which crashes the browser. The URL table keeps 150,000 rows:
-- AI fetches triggered by a person (ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, DuckAssistBot, Meta-ExternalFetcher, Gemini-Deep-Research, Claude App) are always complete.
+- AI fetches triggered by a person (ChatGPT-User, Claude-User, Perplexity-User, MistralAI-User, DuckAssistBot, Meta-ExternalFetcher, Gemini-Deep-Research, Claude App, ChatGPT App) are always complete.
 - Every other bot gets an equal share of the remaining rows, its most-hit URLs first, so every bot shows up in the URL tab.
 
 The overview, timeline and bot charts always count all requests.
@@ -75,7 +75,7 @@ The URL tab carries its own filter bar (bot group, company, status code) synced 
 1. Go to [Bing Webmaster Tools → AI Performance](https://www.bing.com/webmasters/aiperformance)
 2. Export the two CSV reports (Pages + Queries)
 3. In the dashboard, click the "Bing AI Merge" tab
-4. Upload both Bing CSVs
+4. Drag both Bing CSVs onto the two boxes (or click a box to pick the file). You can also drop them together with your logs; the dashboard recognizes Bing exports by their columns.
 
 The merge view shows URL-level comparison with signal badges: "Beide Engines" (both), "Nur Bing/Copilot" (Bing only), "Nur ChatGPT" (ChatGPT only), or "Visibility Gap" (high citations, zero traffic).
 
@@ -85,12 +85,22 @@ The analyzer identifies 50+ bot types across these categories:
 
 | Category | Bots |
 |---|---|
-| AI Bots | ChatGPT-User, OAI-SearchBot, GPTBot, Claude-User, Claude-SearchBot, ClaudeBot, Perplexity-User, PerplexityBot, Gemini-Deep-Research, Google-CloudVertexBot, GoogleOther, Meta-ExternalAgent, Meta-ExternalFetcher, Meta-WebIndexer, MistralAI-User, DeepSeekBot, Kimi-SearchBot, ExaSearchBot, DuckAssistBot, YouBot, CCBot, CohereBot |
+| AI Bots | ChatGPT-User, ChatGPT App, OAI-SearchBot, GPTBot, Claude-User, Claude-SearchBot, ClaudeBot, Perplexity-User, PerplexityBot, Gemini-Deep-Research, Google-CloudVertexBot, GoogleOther, Meta-ExternalAgent, Meta-ExternalFetcher, Meta-WebIndexer, MistralAI-User, DeepSeekBot, Kimi-SearchBot, ExaSearchBot, DuckAssistBot, YouBot, CCBot, CohereBot |
 | Search Engines | Googlebot, Bingbot, Applebot, Amazonbot, Baiduspider, YandexBot, DuckDuckBot |
+| Ads | Google AdsBot, OAI-AdsBot (OpenAI checks pages submitted as ChatGPT ads), Meta Ads |
 | SEO Tools | AhrefsBot, SemrushBot, MajesticBot, MozBot, SistrixBot, Screaming Frog, and more |
 | Browsers | Chrome, Firefox, Safari, Edge, Opera |
 
 ChatGPT-User is the most relevant for GEO analysis: it represents real-time fetches when a human asks ChatGPT a question and the model retrieves a page to answer it. Claude-User, Perplexity-User and MistralAI-User work the same way for their assistants.
+
+### What changed at OpenAI (as of December 2026)
+
+- **OAI-SearchBot builds ChatGPT's search index.** It decides whether your pages can appear in ChatGPT search answers and respects robots.txt. In a Botify analysis of about 7 billion log events (published April 2026), OAI-SearchBot requests rose about 3.5x after August 2025, while ChatGPT-User requests fell 28% between December 2025 and March 2026. One reading: ChatGPT answers more often from its own index and fetches fewer pages live. Compare both bots over time in the dashboard instead of looking at ChatGPT-User alone.
+- **ChatGPT-User no longer follows robots.txt.** Since December 2025 OpenAI's documentation says robots.txt rules may not apply, because a person triggers the request. It also covers Custom GPTs and GPT Actions.
+- **ChatGPT App** (user agent `ChatGPT/1.x (iOS …)`, Android, Windows) loads your images when ChatGPT shows your site to someone in the app. Older versions of this tool counted it as GPTBot (training).
+- **OAI-AdsBot** only visits pages submitted as ChatGPT ads. Older versions counted it as Google Ads Bot.
+- **Not visible in access logs:** ChatGPT agent and the ChatGPT Atlas browser send a normal Chrome user agent. Agent requests can only be identified by the `Signature-Agent: "https://chatgpt.com"` header, which standard access logs do not record.
+- **Version numbers in user agents change** (for example `OAI-SearchBot/1.4`). The tool matches bot names, not versions.
 
 ## Noise filtering
 

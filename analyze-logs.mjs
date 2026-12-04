@@ -36,7 +36,9 @@ const categorizeUA = (ua) => {
   const u = ua.toLowerCase();
   if (u.includes('oai-searchbot')) return 'OAI-SearchBot | OpenAI';
   if (u.includes('chatgpt-user')) return 'ChatGPT-User | OpenAI';
-  if (u.includes('gptbot') || u.includes('chatgpt')) return 'GPTBot | OpenAI';
+  if (u.includes('oai-adsbot')) return 'OAI-AdsBot | OpenAI';
+  if (u.includes('gptbot')) return 'GPTBot | OpenAI';
+  if (u.includes('chatgpt')) return 'ChatGPT App | OpenAI';
   if (u.includes('claude-user')) return 'Claude-User | Anthropic';
   if (u.includes('claude-searchbot')) return 'Claude-SearchBot | Anthropic';
   if (u.includes('claudebot')) return 'ClaudeBot | Anthropic';
@@ -94,7 +96,7 @@ const categorizeUA = (ua) => {
 
 // Bots, deren URLs in log-urls.csv landen (wie analyze-logs.mjs)
 const URL_BOTS = new Set([
-  'GPTBot | OpenAI', 'OAI-SearchBot | OpenAI', 'ChatGPT-User | OpenAI',
+  'GPTBot | OpenAI', 'OAI-SearchBot | OpenAI', 'ChatGPT-User | OpenAI', 'ChatGPT App | OpenAI', 'OAI-AdsBot | OpenAI',
   'ClaudeBot | Anthropic', 'Claude-User | Anthropic', 'Claude-SearchBot | Anthropic', 'Claude App | Anthropic',
   'PerplexityBot', 'Perplexity-User', 'CohereBot', 'MetaBot',
   'Meta-ExternalFetcher | Meta', 'Meta-WebIndexer | Meta',
@@ -208,7 +210,7 @@ const perBot = new Map();
 for (const r of all) { if (!perBot.has(r.bot)) perBot.set(r.bot, []); perBot.get(r.bot).push(r); }
 // KI-Abrufe, die ein Mensch mit einer Frage ausloest: immer vollstaendig, vor allen anderen
 const USER_AI = ['ChatGPT-User | OpenAI', 'Claude-User | Anthropic', 'Perplexity-User', 'MistralAI-User | Mistral',
-  'DuckAssistBot | DuckDuckGo', 'Meta-ExternalFetcher | Meta', 'Gemini-Deep-Research | Google', 'Claude App | Anthropic'];
+  'DuckAssistBot | DuckDuckGo', 'Meta-ExternalFetcher | Meta', 'Gemini-Deep-Research | Google', 'Claude App | Anthropic', 'ChatGPT App | OpenAI'];
 const quota = new Map([...perBot.keys()].map(b => [b, 0]));
 let left = Math.min(MAX_URL_ROWS, all.length);
 for (const b of USER_AI) if (perBot.has(b)) { const n = Math.min(perBot.get(b).length, left); quota.set(b, n); left -= n; }

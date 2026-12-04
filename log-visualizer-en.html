@@ -289,6 +289,7 @@ canvas { max-height:260px; }
   cursor:pointer; transition:all 0.2s; background:var(--cream); min-width:200px;
 }
 .bing-file-box:hover { border-color:var(--petrol); background:var(--mint); }
+.bing-file-box.dragover { border-color:var(--petrol); background:var(--mint); }
 .bing-file-box.loaded { border-color:var(--petrol); border-style:solid; background:var(--mint); }
 
 .signal-badge {
@@ -543,7 +544,9 @@ const categorizeUA = (ua) => {
   const u = ua.toLowerCase();
   if (u.includes('oai-searchbot')) return 'OAI-SearchBot | OpenAI';
   if (u.includes('chatgpt-user')) return 'ChatGPT-User | OpenAI';
-  if (u.includes('gptbot') || u.includes('chatgpt')) return 'GPTBot | OpenAI';
+  if (u.includes('oai-adsbot')) return 'OAI-AdsBot | OpenAI';
+  if (u.includes('gptbot')) return 'GPTBot | OpenAI';
+  if (u.includes('chatgpt')) return 'ChatGPT App | OpenAI';
   if (u.includes('claude-user')) return 'Claude-User | Anthropic';
   if (u.includes('claude-searchbot')) return 'Claude-SearchBot | Anthropic';
   if (u.includes('claudebot')) return 'ClaudeBot | Anthropic';
@@ -601,7 +604,7 @@ const categorizeUA = (ua) => {
 
 // Bots, deren URLs in log-urls.csv landen (wie analyze-logs.mjs)
 const URL_BOTS = new Set([
-  'GPTBot | OpenAI', 'OAI-SearchBot | OpenAI', 'ChatGPT-User | OpenAI',
+  'GPTBot | OpenAI', 'OAI-SearchBot | OpenAI', 'ChatGPT-User | OpenAI', 'ChatGPT App | OpenAI', 'OAI-AdsBot | OpenAI',
   'ClaudeBot | Anthropic', 'Claude-User | Anthropic', 'Claude-SearchBot | Anthropic', 'Claude App | Anthropic',
   'PerplexityBot', 'Perplexity-User', 'CohereBot', 'MetaBot',
   'Meta-ExternalFetcher | Meta', 'Meta-WebIndexer | Meta',
@@ -613,7 +616,7 @@ const URL_BOTS = new Set([
 ]);
 
 const USER_AI = ['ChatGPT-User | OpenAI', 'Claude-User | Anthropic', 'Perplexity-User', 'MistralAI-User | Mistral',
-  'DuckAssistBot | DuckDuckGo', 'Meta-ExternalFetcher | Meta', 'Gemini-Deep-Research | Google', 'Claude App | Anthropic'];
+  'DuckAssistBot | DuckDuckGo', 'Meta-ExternalFetcher | Meta', 'Gemini-Deep-Research | Google', 'Claude App | Anthropic', 'ChatGPT App | OpenAI'];
 
 // Neue Schluessel kopieren, sonst haelt jeder Schluessel die ganze Log-Zeile im Speicher fest
 const own = (s) => JSON.parse(JSON.stringify(s));
@@ -734,7 +737,7 @@ Chart.defaults.font.size = 11;
 Chart.defaults.color = '#7a7a7a';
 
 const BOT_COLORS = {
-  'GPTBot | OpenAI':'#10a37f','OAI-SearchBot | OpenAI':'#74aa9c','ChatGPT-User | OpenAI':'#0fa47e',
+  'GPTBot | OpenAI':'#10a37f','OAI-SearchBot | OpenAI':'#74aa9c','ChatGPT-User | OpenAI':'#0fa47e','ChatGPT App | OpenAI':'#0b6e55','OAI-AdsBot | OpenAI':'#b7e4d6',
   'ClaudeBot | Anthropic':'#c4956a','PerplexityBot':'#6366f1','CohereBot':'#ec4899','MetaBot':'#3b82f6',
   'Gemini-Deep-Research | Google':'#4285f4','Google-Extended | Google':'#a8c7fa',
   'Googlebot':'#4285f4','Bingbot':'#00809d','Applebot':'#555','Amazonbot':'#ff9900',
@@ -754,17 +757,17 @@ const BOT_COLORS = {
 };
 
 const BOT_GROUPS = {
-  'AI Bots': ['ChatGPT-User | OpenAI','OAI-SearchBot | OpenAI','GPTBot | OpenAI','Claude-User | Anthropic','Claude-SearchBot | Anthropic','ClaudeBot | Anthropic','Claude App | Anthropic','Perplexity-User','PerplexityBot','Gemini-Deep-Research | Google','Google-CloudVertexBot | Google','GoogleOther | Google','MetaBot','Meta-ExternalFetcher | Meta','Meta-WebIndexer | Meta','MistralAI-User | Mistral','DeepSeekBot','Kimi-SearchBot | Moonshot','ExaSearchBot | Exa','DuckAssistBot | DuckDuckGo','YouBot | You.com','CCBot | Common Crawl','CohereBot'],
+  'AI Bots': ['ChatGPT-User | OpenAI','ChatGPT App | OpenAI','OAI-SearchBot | OpenAI','GPTBot | OpenAI','Claude-User | Anthropic','Claude-SearchBot | Anthropic','ClaudeBot | Anthropic','Claude App | Anthropic','Perplexity-User','PerplexityBot','Gemini-Deep-Research | Google','Google-CloudVertexBot | Google','GoogleOther | Google','MetaBot','Meta-ExternalFetcher | Meta','Meta-WebIndexer | Meta','MistralAI-User | Mistral','DeepSeekBot','Kimi-SearchBot | Moonshot','ExaSearchBot | Exa','DuckAssistBot | DuckDuckGo','YouBot | You.com','CCBot | Common Crawl','CohereBot'],
   'AI Training': ['CCBot | Common Crawl','ClaudeBot | Anthropic','Google-Extended | Google','GPTBot | OpenAI','MetaBot'],
   'Search': ['Amazonbot','Applebot','Baiduspider','Bingbot','ByteSpider | TikTok','DuckDuckBot','Googlebot','PetalBot | Huawei','TikTokSpider | TikTok','YandexBot'],
   'SEO Tools': ['AhrefsBot','BabbarBot','DataForSeoBot','MajesticBot','MozBot','Screaming Frog','SE Ranking Bot','SemrushBot','SerpstatBot','SistrixBot'],
-  'Ads & Social': ['Facebook Bot','Google Ads Bot','LinkedIn Bot','Meta Ads Bot','Twitter Bot'],
+  'Ads & Social': ['Facebook Bot','Google Ads Bot','LinkedIn Bot','Meta Ads Bot','OAI-AdsBot | OpenAI','Twitter Bot'],
   'Browsers': ['Chrome Browser','Edge Browser','Firefox Browser','Opera Browser','Safari Browser'],
   'Other': ['Other Bot','Other','Unknown'],
 };
 
 const BOT_COMPANIES = {
-  'OpenAI': ['ChatGPT-User | OpenAI','GPTBot | OpenAI','OAI-SearchBot | OpenAI'],
+  'OpenAI': ['ChatGPT App | OpenAI','ChatGPT-User | OpenAI','GPTBot | OpenAI','OAI-AdsBot | OpenAI','OAI-SearchBot | OpenAI'],
   'Google': ['Gemini-Deep-Research | Google','Google Ads Bot','Google-CloudVertexBot | Google','Google-Extended | Google','GoogleOther | Google','Googlebot'],
   'Anthropic': ['Claude App | Anthropic','Claude-SearchBot | Anthropic','Claude-User | Anthropic','ClaudeBot | Anthropic'],
   'Meta': ['Facebook Bot','Meta Ads Bot','Meta-ExternalFetcher | Meta','Meta-WebIndexer | Meta','MetaBot'],
@@ -790,7 +793,7 @@ const STATUS_COLORS = {
   '400':'#c4956a','401':'#c4956a','403':'#d4a574','404':'#b44333','429':'#922b1f','499':'#6e1d14',
   '500':'#b44333','502':'#922b1f','503':'#6e1d14',
 };
-const AI_BOTS = ['ChatGPT-User | OpenAI','OAI-SearchBot | OpenAI','GPTBot | OpenAI','Claude-User | Anthropic','Claude-SearchBot | Anthropic','ClaudeBot | Anthropic','Claude App | Anthropic','Perplexity-User','PerplexityBot','Gemini-Deep-Research | Google','Google-CloudVertexBot | Google','GoogleOther | Google','MetaBot','Meta-ExternalFetcher | Meta','Meta-WebIndexer | Meta','MistralAI-User | Mistral','DeepSeekBot','Kimi-SearchBot | Moonshot','ExaSearchBot | Exa','DuckAssistBot | DuckDuckGo','YouBot | You.com','CCBot | Common Crawl','CohereBot'];
+const AI_BOTS = ['ChatGPT-User | OpenAI','ChatGPT App | OpenAI','OAI-SearchBot | OpenAI','GPTBot | OpenAI','Claude-User | Anthropic','Claude-SearchBot | Anthropic','ClaudeBot | Anthropic','Claude App | Anthropic','Perplexity-User','PerplexityBot','Gemini-Deep-Research | Google','Google-CloudVertexBot | Google','GoogleOther | Google','MetaBot','Meta-ExternalFetcher | Meta','Meta-WebIndexer | Meta','MistralAI-User | Mistral','DeepSeekBot','Kimi-SearchBot | Moonshot','ExaSearchBot | Exa','DuckAssistBot | DuckDuckGo','YouBot | You.com','CCBot | Common Crawl','CohereBot'];
 
 let statsData = [], urlData = [], charts = {}, urlPage = 0;
 let activeGroups = new Set(), activeCompanies = new Set(), activeStatuses = new Set();
@@ -848,7 +851,7 @@ function importLogs(logFiles) {
     const bar = document.getElementById('loading-bar'), barFill = document.getElementById('loading-bar-fill');
     const txt = document.getElementById('loading-text');
     bar.style.display = 'block';
-    let finished = false, started = false, w = null, url = null, timer = null;
+    let finished = false, started = false, inPage = false, w = null, url = null, timer = null;
     const onMsg = (d) => {
       if (finished) return;
       if (d.type === 'ready') return;
@@ -859,12 +862,14 @@ function importLogs(logFiles) {
           : fill(LOG_TXT.reading, { i: d.i + 1, n: d.n, name: d.name.replace(/</g, '&lt;') }) + '<br>'
             + fill(LOG_TXT.progress, { pct: Math.floor(pct), lines: d.lines.toLocaleString(LOG_LOCALE) });
       } else if (d.type === 'done') {
+        // Safari liest manche Dateien im Hintergrund-Prozess nicht: dann direkt auf der Seite nochmal
+        if (!inPage && d.info.errors.length) { runInPage(true); return; }
         finished = true; cleanup(); resolve(d);
       }
     };
     const cleanup = () => { clearTimeout(timer); if (w) w.terminate(); if (url) URL.revokeObjectURL(url); };
-    const runInPage = () => {
-      if (started) return; started = true; cleanup(); w = null;
+    const runInPage = (force) => {
+      if ((started && !force) || inPage) return; started = true; inPage = true; cleanup(); w = null;
       const self = {};
       const post = (m) => { onMsg(m); };
       try {
@@ -892,6 +897,10 @@ async function loadFiles(files) {
   files = files.filter(f => f && f.name && !f.name.startsWith('.'));
   const csvFiles = files.filter(f => /\.csv$/i.test(f.name));
   const logFiles = files.filter(f => !/\.csv$/i.test(f.name) && isLogFile(f.name));
+  const bingFiles = [];
+  for (const f of csvFiles.slice()) if (bingTypeOf(await f.slice(0, 500).text())) { bingFiles.push(f); csvFiles.splice(csvFiles.indexOf(f), 1); }
+  if (bingFiles.length && !csvFiles.length && !logFiles.length && statsData.length) { showTab('merge', { target: document.getElementById('tab-btn-merge') }); await loadBingFiles(bingFiles); return; }
+  if (bingFiles.length && !csvFiles.length && !logFiles.length && !statsData.length) { alert('Please load the logs (or log-stats.csv + log-urls.csv) first, then the Bing files in the "Bing AI Merge" tab.'); return; }
   if (!csvFiles.length && !logFiles.length) { alert(LOG_TXT.nofiles); return; }
   document.getElementById('dropzone').style.display = 'none';
   document.getElementById('loading').style.display = 'block';
@@ -920,6 +929,7 @@ async function loadFiles(files) {
   }
   document.getElementById('loading').style.display = 'none';
   init();
+  if (bingFiles.length) { await loadBingFiles(bingFiles); showTab('merge', { target: document.getElementById('tab-btn-merge') }); }
 }
 
 // Speichert die eingelesenen Zahlen als log-stats.csv + log-urls.csv (gleiches Format wie analyze-logs.mjs)
@@ -1399,31 +1409,53 @@ function showTab(name, e) {
 
 let bingPages = [], bingQueries = [], mergedData = [], mergePage = 0;
 
+// Erkennt Bing-Exporte am Kopf der Datei: "Page","Citations" oder "Grounding Query",...
+function bingTypeOf(text) {
+  const head = text.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0].toLowerCase();
+  if (!head.includes('citations')) return null;
+  if (head.includes('grounding query') || head.includes('query')) return 'queries';
+  if (head.includes('page')) return 'pages';
+  return null;
+}
+
+async function loadBingFileObj(file, type) {
+  const text = (await file.text()).replace(/^\uFEFF/, '');
+  const detected = bingTypeOf(text);
+  if (!detected) { alert(file.name + ': ' + 'This file is not a Bing AI Performance export (expected: AIPageStatsReport.csv or AISearchQueriesReport.csv).'); return false; }
+  type = detected;
+  const rows = parseCSV(text);
+  if (type === 'pages') {
+    bingPages = rows.map(r => ({
+      url: (r['Page'] || r['page'] || '').replace(/^https?:\/\/[^/]+/, ''),
+      fullUrl: r['Page'] || r['page'] || '',
+      citations: parseInt(r['Citations'] || r['citations'] || 0)
+    })).filter(r => r.url && r.citations > 0);
+    document.getElementById('bing-pages-status').textContent = bingPages.length + ' pages loaded';
+    document.getElementById('bing-pages-box').classList.add('loaded');
+  } else {
+    bingQueries = rows.map(r => ({
+      query: r['Grounding Query'] || r['grounding query'] || r['Query'] || '',
+      citations: parseInt(r['Citations'] || r['citations'] || 0)
+    })).filter(r => r.query && r.citations > 0);
+    document.getElementById('bing-queries-status').textContent = bingQueries.length + ' queries loaded';
+    document.getElementById('bing-queries-box').classList.add('loaded');
+  }
+  if (bingPages.length > 0) buildMerge();
+  return true;
+}
+
+async function loadBingFiles(files) {
+  const list = files.filter(f => /\.csv$/i.test(f.name));
+  // Seiten zuerst, dann Suchanfragen: die Auswertung baut auf den Seiten auf
+  list.sort((a, b) => (/query/i.test(a.name) ? 1 : 0) - (/query/i.test(b.name) ? 1 : 0));
+  for (const f of list) await loadBingFileObj(f);
+}
+
 function loadBingFile(input, type) {
   const file = input.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const rows = parseCSV(e.target.result);
-    if (type === 'pages') {
-      bingPages = rows.map(r => ({
-        url: (r['Page'] || r['page'] || '').replace(/^https?:\/\/[^/]+/, ''),
-        fullUrl: r['Page'] || r['page'] || '',
-        citations: parseInt(r['Citations'] || r['citations'] || 0)
-      })).filter(r => r.url && r.citations > 0);
-      document.getElementById('bing-pages-status').textContent = bingPages.length + ' pages loaded';
-      document.getElementById('bing-pages-box').classList.add('loaded');
-    } else {
-      bingQueries = rows.map(r => ({
-        query: r['Grounding Query'] || r['grounding query'] || r['Query'] || '',
-        citations: parseInt(r['Citations'] || r['citations'] || 0)
-      })).filter(r => r.query && r.citations > 0);
-      document.getElementById('bing-queries-status').textContent = bingQueries.length + ' queries loaded';
-      document.getElementById('bing-queries-box').classList.add('loaded');
-    }
-    if (bingPages.length > 0) buildMerge();
-  };
-  reader.readAsText(file);
+  loadBingFileObj(file, type);
+  input.value = '';
 }
 
 function buildMerge() {
@@ -1683,6 +1715,22 @@ document.getElementById('pick-files-btn').addEventListener('click', () => docume
 document.getElementById('pick-folder-btn').addEventListener('click', () => document.getElementById('folder-input').click());
 document.getElementById('folder-input').addEventListener('change', e => loadFiles(Array.from(e.target.files)));
 document.getElementById('file-input').addEventListener('change', e=>loadFiles(Array.from(e.target.files)));
+['bing-pages-box', 'bing-queries-box', 'bing-upload'].forEach(id => {
+  const box = document.getElementById(id);
+  box.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); box.classList.add('dragover'); });
+  box.addEventListener('dragleave', () => box.classList.remove('dragover'));
+  box.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); box.classList.remove('dragover'); loadBingFiles(Array.from(e.dataTransfer.files)); });
+});
+// Eine Datei, die neben die Felder fallen gelassen wird, soll der Browser nicht selbst oeffnen
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', async e => {
+  e.preventDefault();
+  if (dz.offsetParent !== null) return;
+  const files = Array.from(e.dataTransfer.files);
+  const bing = [];
+  for (const f of files) if (/\.csv$/i.test(f.name) && bingTypeOf(await f.slice(0, 500).text())) bing.push(f);
+  if (bing.length) { showTab('merge', { target: document.getElementById('tab-btn-merge') }); loadBingFiles(bing); }
+});
 </script>
 </body>
 </html>
